@@ -10,6 +10,7 @@
   "scripts": {
     "check": "npm test && pwsh -NoProfile -File tests/validate.ps1",
     "test": "pwsh -NoProfile -File tests/run.ps1",
+    "clean": "pwsh -NoProfile -File scripts/clean-project.ps1",
     "wnew": "pwsh -NoProfile -File install.ps1 -Cuda cu128 -Models 5b -WithManager -Start",
     "wstart": ".\\ComfyUI\\.venv\\Scripts\\python.exe wan2_cli.py start --path .",
     "wstart:cuda": "pwsh -NoProfile -File scripts/start-cuda-offline.ps1",
