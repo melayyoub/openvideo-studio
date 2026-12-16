@@ -13,3 +13,4 @@ Done
 Open
 - `reallexi_handoff/config.json` still points the pipeline at `http://127.0.0.1:8188`, which is now the gateway and returns 401 without credentials. Point it at the ComfyUI it should use (8189 AMD or 8190 NVIDIA), or route it through the gateway with an API key.
 - While the gateway runs with managed workers, 8189 and 8190 are taken. Use the gateway, or stop it before starting a standalone ComfyUI.
+- Pages workflow: upgraded to checkout v7, configure-pages v6, upload-pages-artifact v5 and deploy-pages v5. The v3/v4 pair failed with "No artifacts named github-pages".
