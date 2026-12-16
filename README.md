@@ -129,25 +129,25 @@ requirements file must be explicitly supplied with `EXTRA_REQUIREMENTS` or
 The launcher binds to `127.0.0.1` by default:
 
 ```powershell
-.\ComfyUI\.venv\Scripts\python.exe .\wan2_cli.py start --path . --port 8188
+.\ComfyUI\.venv\Scripts\python.exe .\wan2_cli.py start --path . --device gpu
 ```
 
 On Linux or macOS:
 
 ```bash
-./ComfyUI/.venv/bin/python ./wan2_cli.py start --path . --port 8188
+./ComfyUI/.venv/bin/python ./wan2_cli.py start --path . --device gpu
 ```
 
-Then open `http://127.0.0.1:8188` and verify the backend with:
+Then open `http://127.0.0.1:8190` (NVIDIA; AMD uses 8189) and verify the backend with:
 
 ```bash
-curl http://127.0.0.1:8188/system_stats
+curl http://127.0.0.1:8190/system_stats
 ```
 
 Binding to every interface exposes ComfyUI to the local network:
 
 ```powershell
-.\ComfyUI\.venv\Scripts\python.exe .\wan2_cli.py start --path . --port 8188 --listen-all
+.\ComfyUI\.venv\Scripts\python.exe .\wan2_cli.py start --path . --device gpu --listen-all
 ```
 
 Do not expose ComfyUI directly to the public internet. Use host firewall rules,
@@ -300,11 +300,18 @@ Every launcher environment variable also accepts an `OVS_` prefix
 (`OVS_COMFYUI_DEVICE`, `OVS_COMFYUI_PORT`, `OVS_DIRECTML_DEVICE`,
 `OVS_TORCH_CUDA`, …); the legacy `CUSTOM_WAN_*` names remain the fallback.
 
+ComfyUI never uses port 8188, which belongs to the MultiAIUI gateway. With no
+`--port`, the launcher picks the port from the backend: **8189** for AMD/ROCm,
+**8190** for NVIDIA/CUDA, and **8191** for DirectML/CPU, so the AMD and NVIDIA
+servers can run side by side (`npm run wstart:amd` and `npm run wstart:cuda`).
+When the gateway is running, its own workers already hold 8189 and 8190: send
+work through the gateway at `http://localhost:8188`, or stop it first.
+
 Windows shortcuts are generated locally and are never committed because a
 binary `.lnk` can retain machine-specific paths and browser state:
 
 ```powershell
-.\ComfyUI-Windows\New-ComfyUIShortcut.ps1 -Port 8188 -OpenBrowser
+.\ComfyUI-Windows\New-ComfyUIShortcut.ps1 -Port 8190 -OpenBrowser
 ```
 
 ## Installer options
@@ -318,7 +325,7 @@ binary `.lnk` can retain machine-specific paths and browser state:
 | `-WithManager` | switch | off | Install/update ComfyUI Manager |
 | `-SkipNodes` | switch | off | Skip the curated custom-node stack |
 | `-Start` | switch | off | Start after successful installation |
-| `-Port` | `1`–`65535` | `8188` | ComfyUI port |
+| `-Port` | `1`–`65535` except `8188` | `8190` | ComfyUI port (8188 is the MultiAIUI gateway's) |
 | `-ListenAll` | switch | off | Bind to `0.0.0.0` |
 | `-PyVersion` | launcher version | `3.10` | Windows Python launcher selection |
 | `-ModelRepository` | `owner/repository` | reviewed Wan source | Model delivery source |

@@ -14,7 +14,7 @@ param(
   [switch] $SkipNodes,
   [switch] $Start,
   [ValidateRange(1, 65535)]
-  [int] $Port = 8188,
+  [int] $Port = 8190,
   [switch] $ListenAll,
   [string] $BasePath = $PSScriptRoot,
   [string] $PyVersion = '3.10',

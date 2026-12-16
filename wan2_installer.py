@@ -26,13 +26,13 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Optional, List
 
-from wan2_cli_args import model_repository, model_revision, port_number
+from wan2_cli_args import DEVICE_PORTS, comfyui_port, model_repository, model_revision
 
 APP_NAME = "wan2_installer"
 DEFAULT_DIR = Path(os.getenv("CUSTOM_WAN_PROJECT_PATH", Path.cwd()))
 COMFY_DIR = "ComfyUI"  # enforced subfolder for repo
 VENV_DIR = ".venv"
-DEFAULT_PORT = 8188
+DEFAULT_PORT = DEVICE_PORTS["cuda"]  # the installer starts a CUDA ComfyUI
 # Keep in sync with install.ps1, which clones the same repository.
 COMFYUI_GIT_URL = "https://github.com/Comfy-Org/ComfyUI.git"
 
@@ -469,7 +469,7 @@ def make_react(
     app_tsx = target / "src" / "App.tsx"
     loader = dedent("""
         import { useEffect, useState } from "react";
-        const API = import.meta.env.VITE_COMFY_BASE_URL ?? "http://127.0.0.1:8188";
+        const API = import.meta.env.VITE_COMFY_BASE_URL ?? "http://127.0.0.1:8190";
         type Stats = Record<string, any> | null;
 
         export default function App() {
@@ -591,7 +591,7 @@ def main() -> None:
     )
     p_install.add_argument(
         "--port",
-        type=port_number,
+        type=comfyui_port,
         default=DEFAULT_PORT,
         help=f"TCP port (1-65535; default: {DEFAULT_PORT})",
     )
@@ -645,7 +645,7 @@ def main() -> None:
     )
     p_start.add_argument(
         "--port",
-        type=port_number,
+        type=comfyui_port,
         default=DEFAULT_PORT,
         help=f"TCP port (1-65535; default: {DEFAULT_PORT})",
     )

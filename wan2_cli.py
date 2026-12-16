@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from wan2_cli_args import port_number
+from wan2_cli_args import DEVICE_PORTS, comfyui_port
 
 
 def env_setting(name: str, default: str = "") -> str:
@@ -732,8 +732,20 @@ def resolve_checkout_path(configured: str, root: Path) -> Path:
     return (root / path).resolve()
 
 
+def port_in_use(host: str, port: int) -> bool:
+    import socket
+
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(("127.0.0.1" if host in ("0.0.0.0", "") else host, port)) == 0
+
+
 def stop_running_comfyui(comfyui_dir: Path, port: int) -> None:
-    """Stop this checkout's server on the requested port before starting it."""
+    """Stop this checkout's own server on the requested port before starting it.
+
+    ComfyUI workers run by the MultiAIUI gateway (worker_entry.py) use the same
+    checkout and ports; they belong to the gateway and are never stopped here.
+    """
     if os.name != "nt":
         return
     root = str(comfyui_dir.resolve()).replace("'", "''")
@@ -744,6 +756,7 @@ def stop_running_comfyui(comfyui_dir: Path, port: int) -> None:
         "$servers = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and "
         "$_.CommandLine.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and "
         "$_.CommandLine -match '(?i)main[.]py' -and "
+        "$_.CommandLine -notmatch '(?i)worker_entry[.]py' -and "
         "$_.CommandLine -match $portPattern }; "
         "foreach ($server in $servers) { "
         "$process = Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue; "
@@ -771,9 +784,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--port",
-        type=port_number,
-        default=env_setting("COMFYUI_PORT", "8188"),
-        help="TCP port (1-65535; default: 8188)",
+        type=comfyui_port,
+        default=env_setting("COMFYUI_PORT") or None,
+        help=(
+            "TCP port (1-65535 except the gateway's 8188; default: "
+            "8189 for AMD/ROCm, 8190 for NVIDIA/CUDA, 8191 for DirectML/CPU)"
+        ),
     )
     parser.add_argument("--listen-all", action="store_true")
     parser.add_argument(
@@ -869,6 +885,11 @@ def main() -> None:
     else:
         device_arguments = ["--cpu"]
 
+    if args.port is None:
+        backend = "rocm" if rocm_ready else "other" if using_directml or "--cpu" in device_arguments else "cuda"
+        args.port = DEVICE_PORTS[backend]
+    print(f"[wan2_cli] ComfyUI port: {args.port}")
+
     # After the device is settled, so the environment about to run ComfyUI is
     # the one brought up to date. The DirectML pin has to be reapplied last:
     # ComfyUI's requirements would otherwise leave a comfy-kitchen that cannot
@@ -949,6 +970,12 @@ def main() -> None:
         )
     )
     stop_running_comfyui(comfyui_dir, args.port)
+    if port_in_use(args.host or "127.0.0.1", args.port):
+        raise SystemExit(
+            f"[wan2_cli] Port {args.port} is already in use. The MultiAIUI gateway runs its own "
+            "ComfyUI workers on 8189 (AMD) and 8190 (NVIDIA): send work through the gateway at "
+            "http://localhost:8188, stop the gateway first, or choose another --port."
+        )
     raise SystemExit(
         subprocess.call(
             command,

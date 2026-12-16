@@ -98,7 +98,7 @@ profile, browser state, icon path, and other local details. Generate the
 shortcut on the destination machine instead:
 
 ```powershell
-.\ComfyUI-Windows\New-ComfyUIShortcut.ps1 -Port 8188 -OpenBrowser
+.\ComfyUI-Windows\New-ComfyUIShortcut.ps1 -Port 8190 -OpenBrowser
 ```
 
 `-ProjectPath` and `-ShortcutPath` are optional and resolved at runtime. The

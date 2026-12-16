@@ -25,8 +25,11 @@ from wan2_cli import (  # noqa: E402
     venv_site_packages,
 )
 from wan2_cli_args import (  # noqa: E402
+    DEVICE_PORTS,
+    GATEWAY_PORT,
     MAX_PORT,
     MIN_PORT,
+    comfyui_port,
     model_repository,
     model_revision,
     port_number,
@@ -50,6 +53,7 @@ class RocmDeviceTests(unittest.TestCase):
                   unittest.mock.patch.object(wan2_cli, "ensure_comfyui_requirements"),
                   unittest.mock.patch.object(wan2_cli, "run_checked"),
                   unittest.mock.patch.object(wan2_cli, "stop_running_comfyui"),
+                  unittest.mock.patch.object(wan2_cli, "port_in_use", return_value=False),
                   unittest.mock.patch.object(wan2_cli, "windows_memory_status", return_value=None),
                   unittest.mock.patch.object(wan2_cli.subprocess, "call", return_value=0) as call,
                   self.assertRaises(SystemExit)):
@@ -88,6 +92,13 @@ class PortNumberTests(unittest.TestCase):
     def test_accepts_inclusive_boundaries(self) -> None:
         self.assertEqual(port_number(str(MIN_PORT)), MIN_PORT)
         self.assertEqual(port_number(str(MAX_PORT)), MAX_PORT)
+
+    def test_comfyui_ports_never_take_the_gateway_port(self) -> None:
+        self.assertEqual(GATEWAY_PORT, 8188)
+        self.assertEqual(DEVICE_PORTS, {"rocm": 8189, "cuda": 8190, "other": 8191})
+        self.assertEqual(comfyui_port("8189"), 8189)
+        with self.assertRaisesRegex(argparse.ArgumentTypeError, "reserved for the MultiAIUI gateway"):
+            comfyui_port("8188")
 
     def test_rejects_values_outside_boundaries_and_non_integer_input(self) -> None:
         for value in ("0", "65536", "not-a-port"):
@@ -316,12 +327,15 @@ class BackendArgumentTests(unittest.TestCase):
                 unittest.mock.patch.object(wan2_cli, "ensure_comfyui_requirements"),
                 unittest.mock.patch.object(wan2_cli, "run_checked"),
                 unittest.mock.patch.object(wan2_cli, "stop_running_comfyui"),
+                unittest.mock.patch.object(wan2_cli, "port_in_use", return_value=False),
                 unittest.mock.patch.object(wan2_cli, "windows_memory_status", return_value=None),
                 unittest.mock.patch.object(wan2_cli.subprocess, "call", return_value=0) as launch,
                 self.assertRaises(SystemExit) as exited,
             ):
                 wan2_cli.main()
             self.assertEqual(exited.exception.code, 0)
+            command = launch.call_args.args[0]
+            self.assertEqual(command[command.index("--port") + 1], str(DEVICE_PORTS["cuda"]))
             probe.assert_called_once_with(Path(sys.executable))
             self.assertIn("--disable-cuda-malloc", launch.call_args.args[0])
             self.assertIn("--disable-async-offload", launch.call_args.args[0])
@@ -436,13 +450,15 @@ class LauncherPortTests(unittest.TestCase):
             unittest.mock.patch.object(wan2_cli.os, "name", "nt"),
             unittest.mock.patch.object(wan2_cli.subprocess, "run") as run,
         ):
-            wan2_cli.stop_running_comfyui(comfyui_dir, 8188)
+            wan2_cli.stop_running_comfyui(comfyui_dir, 8189)
         command = run.call_args.args[0]
         self.assertTrue(command[0].lower().endswith("powershell.exe"))
         self.assertEqual(command[1:3], ["-NoProfile", "-Command"])
         self.assertIn("Get-CimInstance Win32_Process", command[3])
         self.assertIn(str(comfyui_dir.resolve()), command[3])
-        self.assertIn("--port(?:\\s+|=)8188", command[3])
+        self.assertIn("--port(?:\\s+|=)8189", command[3])
+        # The MultiAIUI gateway's own workers share the checkout and port; never stop them.
+        self.assertIn("-notmatch '(?i)worker_entry[.]py'", command[3])
         self.assertIn("taskkill.exe /PID", command[3])
         self.assertIn("/T /F", command[3])
         self.assertIn("Stop-Process -Id", command[3])

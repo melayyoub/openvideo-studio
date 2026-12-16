@@ -363,18 +363,18 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
 
     <h3>Start ComfyUI</h3>
     <pre><code><span class="comment"># Windows</span>
-.\ComfyUI\.venv\Scripts\python.exe .\wan2_cli.py start --path . --port 8188
+.\ComfyUI\.venv\Scripts\python.exe .\wan2_cli.py start --path . --device gpu
 
 <span class="comment"># Linux / macOS</span>
-./ComfyUI/.venv/bin/python ./wan2_cli.py start --path . --port 8188</code></pre>
+./ComfyUI/.venv/bin/python ./wan2_cli.py start --path . --device gpu</code></pre>
     <p>
       Pick the GPU explicitly with <code>--device gpu|rocm|directml|cpu</code>, or
       use the Windows npm shortcuts: <code>npm run wstart:cuda</code>,
       <code>npm run wstart:amd</code>, <code>npm run wstart:cpu</code>
       (<code>npm run wstart</code> auto-detects).
-      Then open <code>http://127.0.0.1:8188</code> and verify the backend:
+      Then open <code>http://127.0.0.1:8190</code> (NVIDIA; AMD uses 8189) and verify the backend:
     </p>
-    <pre><code>curl http://127.0.0.1:8188/system_stats</code></pre>
+    <pre><code>curl http://127.0.0.1:8190/system_stats</code></pre>
     <div class="callout warn">
       <strong>Network exposure.</strong> <code>--listen-all</code> binds to
       0.0.0.0 and exposes ComfyUI to your local network. Never expose ComfyUI
@@ -408,7 +408,7 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
       <table>
         <tr><th>Flag / variable</th><th>Purpose</th></tr>
         <tr><td><code>--host</code> / <code>CUSTOM_WAN_COMFYUI_HOST</code></td><td>Bind address (default 127.0.0.1)</td></tr>
-        <tr><td><code>--port</code> / <code>CUSTOM_WAN_COMFYUI_PORT</code></td><td>TCP port, validated inclusive 1–65535 (default 8188)</td></tr>
+        <tr><td><code>--port</code> / <code>CUSTOM_WAN_COMFYUI_PORT</code></td><td>TCP port, 1–65535 except the gateway's 8188 (default 8189 AMD/ROCm, 8190 NVIDIA/CUDA, 8191 DirectML/CPU)</td></tr>
         <tr><td><code>--listen-all</code></td><td>Bind 0.0.0.0 (crosses the host network boundary)</td></tr>
         <tr><td><code>--device</code> / <code>CUSTOM_WAN_COMFYUI_DEVICE</code></td><td><code>auto</code>, <code>cpu</code>, <code>gpu</code>, <code>rocm</code>, or <code>directml</code></td></tr>
         <tr><td><code>--path</code></td><td>Project root containing the <code>ComfyUI/</code> checkout</td></tr>
@@ -438,7 +438,7 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
         <tr><td><code>-WithManager</code></td><td>switch</td><td>off</td><td>Install/update ComfyUI Manager</td></tr>
         <tr><td><code>-SkipNodes</code></td><td>switch</td><td>off</td><td>Skip the curated custom-node stack</td></tr>
         <tr><td><code>-Start</code></td><td>switch</td><td>off</td><td>Start ComfyUI after a successful install</td></tr>
-        <tr><td><code>-Port</code></td><td>1–65535</td><td>8188</td><td>ComfyUI port</td></tr>
+        <tr><td><code>-Port</code></td><td>1–65535 except 8188</td><td>8190</td><td>ComfyUI port</td></tr>
         <tr><td><code>-ListenAll</code></td><td>switch</td><td>off</td><td>Bind to 0.0.0.0</td></tr>
         <tr><td><code>-PyVersion</code></td><td>launcher version</td><td>3.10</td><td>Windows Python launcher selection</td></tr>
         <tr><td><code>-HfToken</code></td><td>token</td><td><code>HF_TOKEN</code> env</td><td>Optional gated-model access (sent to curl via stdin, never on the command line)</td></tr>
@@ -463,7 +463,7 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
         <tr><td><code>WITH_MANAGER</code></td><td><code>--with-manager</code></td><td><code>true</code></td><td>Install ComfyUI Manager</td></tr>
         <tr><td><code>SKIP_NODES</code></td><td><code>--skip-nodes</code></td><td><code>false</code></td><td>Skip the curated custom-node stack</td></tr>
         <tr><td><code>START</code></td><td><code>--start</code></td><td><code>true</code></td><td>Start ComfyUI when done</td></tr>
-        <tr><td><code>PORT</code></td><td><code>--port</code></td><td><code>8188</code></td><td>Validated inclusive 1–65535</td></tr>
+        <tr><td><code>PORT</code></td><td><code>--port</code></td><td><code>8190</code></td><td>1–65535 except the gateway's 8188</td></tr>
         <tr><td><code>LISTEN_ALL</code></td><td><code>--listen-all</code></td><td><code>false</code></td><td>Bind 0.0.0.0</td></tr>
         <tr><td><code>BASE_PATH</code></td><td><code>--path</code></td><td>repo directory</td><td>Install root; ComfyUI goes in <code>BASE_PATH/ComfyUI</code></td></tr>
         <tr><td><code>REUSE_VENV</code></td><td><code>--reuse-venv</code></td><td><code>false</code></td><td>Keep the existing venv</td></tr>
