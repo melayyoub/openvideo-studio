@@ -25,6 +25,11 @@ required.
 `torch-directml` and `onnxruntime-directml` instead of the CUDA builds, and the
 launcher starts ComfyUI with `--directml`.
 
+For supported AMD Radeon cards, the launcher also provides a ROCm backend.
+`npm run wstart:amd` selects it and provisions `ComfyUI\.venv-rocm` on first
+use. AMD's Windows wheels require CPython 3.11–3.13. Use DirectML for adapters
+outside the ROCm support list.
+
 When `-Cuda` is omitted, the installer inspects the display adapters:
 
 - both NVIDIA and AMD present: the installer asks interactively which GPU to
@@ -33,13 +38,14 @@ When `-Cuda` is omitted, the installer inspects the display adapters:
 - only AMD present: the DirectML backend is selected automatically;
 - otherwise: the CUDA default applies.
 
-An explicit `-Cuda` value always wins and skips detection. CUDA and DirectML
-cannot share one virtual environment, so the launcher keeps one per backend:
+An explicit `-Cuda` value always wins and skips detection. CUDA, DirectML, and
+ROCm cannot share one virtual environment, so the launcher keeps one per backend:
 `ComfyUI\.venv` serves the backend the installer built, and selecting a
-different device at launch (`wan2_cli.py start --device directml|gpu`,
+different device at launch (`wan2_cli.py start --device directml|gpu|rocm`,
 `npm run wstart:amd`, `npm run wstart:cuda`) provisions a sibling environment
-(`ComfyUI\.venv-directml` or `ComfyUI\.venv-cuda`) on first use — creating the
-venv and installing the matching PyTorch build, the ComfyUI requirements, and
+(`ComfyUI\.venv-directml`, `ComfyUI\.venv-cuda`, or `ComfyUI\.venv-rocm`) on
+first use — creating the venv and installing the matching PyTorch build, the
+ComfyUI requirements, and
 the custom-node requirements — then launches ComfyUI from it. Later
 selections reuse the sibling directly. On-demand CUDA environments default to
 `cu128`; override with `CUSTOM_WAN_TORCH_CUDA`.

@@ -431,17 +431,26 @@ class LauncherPortTests(unittest.TestCase):
         self.assertIn("1 through 65535", result.stderr)
 
     def test_windows_start_stops_existing_comfyui_server_trees(self) -> None:
+        comfyui_dir = Path("validation-checkout") / "ComfyUI"
         with (
             unittest.mock.patch.object(wan2_cli.os, "name", "nt"),
             unittest.mock.patch.object(wan2_cli.subprocess, "run") as run,
         ):
-            wan2_cli.stop_running_comfyui()
+            wan2_cli.stop_running_comfyui(comfyui_dir, 8188)
         command = run.call_args.args[0]
         self.assertTrue(command[0].lower().endswith("powershell.exe"))
         self.assertEqual(command[1:3], ["-NoProfile", "-Command"])
         self.assertIn("Get-CimInstance Win32_Process", command[3])
+        self.assertIn(str(comfyui_dir.resolve()), command[3])
+        self.assertIn("--port(?:\\s+|=)8188", command[3])
         self.assertIn("taskkill.exe /PID", command[3])
         self.assertIn("/T /F", command[3])
+        self.assertIn("Stop-Process -Id", command[3])
+
+    def test_rocm_environment_probe_uses_package_metadata(self) -> None:
+        self.assertIn("importlib.metadata", wan2_cli.BACKEND_PROBES["rocm"])
+        self.assertIn("+rocm", wan2_cli.BACKEND_PROBES["rocm"])
+        self.assertNotIn("import torch", wan2_cli.BACKEND_PROBES["rocm"])
 
     def test_lightweight_launcher_accepts_boundaries(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

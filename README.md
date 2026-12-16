@@ -519,4 +519,6 @@ npm run wstart:cuda
 
 ## License
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+© 2025–2026 Reallexi LLC. Project-authored code and documentation are
+distributed under the MIT License. Adapted upstream components and model assets
+retain their own license terms. See [LICENSE](LICENSE) for details.

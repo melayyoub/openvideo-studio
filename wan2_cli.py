@@ -219,7 +219,14 @@ BACKEND_PROBES = {
     # Build presence only. Whether the GPU is actually reachable is checked
     # separately, so a driver problem reports itself instead of triggering a
     # multi-gigabyte reprovision on every launch.
-    "rocm": "import sys, torch; sys.exit(0 if torch.version.hip else 1)",
+    # Windows ROCm wheels identify themselves in package metadata. Importing
+    # torch here loads a large set of native DLLs just to decide whether the
+    # existing environment should be reused, making every startup needlessly
+    # slow (and easy to mistake for a hang).
+    "rocm": (
+        "import importlib.metadata as m, sys; "
+        "sys.exit(0 if '+rocm' in m.version('torch').lower() else 1)"
+    ),
 }
 
 
@@ -725,18 +732,28 @@ def resolve_checkout_path(configured: str, root: Path) -> Path:
     return (root / path).resolve()
 
 
-def stop_running_comfyui() -> None:
-    """Stop existing ComfyUI server processes before starting this checkout."""
+def stop_running_comfyui(comfyui_dir: Path, port: int) -> None:
+    """Stop this checkout's server on the requested port before starting it."""
     if os.name != "nt":
         return
+    root = str(comfyui_dir.resolve()).replace("'", "''")
+    slash = chr(92)
     script = (
-        "$servers = Get-CimInstance Win32_Process | Where-Object { "
-        "$_.CommandLine -match '(?i)main\\.py' -and "
-        "$_.CommandLine -match '(?i)--port\\s+\\d+' }; "
+        f"$root = [IO.Path]::GetFullPath('{root}').TrimEnd([char]92); "
+        f"$portPattern = '(?i)(?:^|{slash}s)--port(?:{slash}s+|=){port}(?:{slash}s|$)'; "
+        "$servers = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and "
+        "$_.CommandLine.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and "
+        "$_.CommandLine -match '(?i)main[.]py' -and "
+        "$_.CommandLine -match $portPattern }; "
         "foreach ($server in $servers) { "
-        "if (Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue) { "
-        "& taskkill.exe /PID $server.ProcessId /T /F 2>$null | Out-Null; "
-        "if (Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue) { exit 1 } } }"
+        "$process = Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue; "
+        "if ($process) { & taskkill.exe /PID $server.ProcessId /T /F 2>$null | Out-Null; "
+        "Wait-Process -Id $server.ProcessId -Timeout 3 -ErrorAction SilentlyContinue; "
+        "$process = Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue; "
+        "if ($process) { Stop-Process -Id $server.ProcessId -Force -ErrorAction SilentlyContinue; "
+        "Wait-Process -Id $server.ProcessId -Timeout 3 -ErrorAction SilentlyContinue; "
+        "$process = Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue; "
+        "if ($process) { Write-Error ('Could not stop ComfyUI process ' + $server.ProcessId); exit 1 } } } }"
     )
     shell = shutil.which("powershell.exe") or shutil.which("pwsh.exe") or "powershell.exe"
     subprocess.run(
@@ -931,7 +948,7 @@ def main() -> None:
             low_memory,
         )
     )
-    stop_running_comfyui()
+    stop_running_comfyui(comfyui_dir, args.port)
     raise SystemExit(
         subprocess.call(
             command,

@@ -5,149 +5,214 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenVideo Studio</title>
 <meta name="description" content="OpenVideo Studio: a ready-to-use, local-first ComfyUI distribution for AI video — Wan 2.2, LTX-Video, and a curated node stack on Windows, Linux, and macOS.">
+<meta name="theme-color" content="#0b0d12">
+<meta property="og:title" content="OpenVideo Studio — your local AI video workspace">
+<meta property="og:description" content="A reproducible ComfyUI setup for AI video. Your prompts, source images, and renders stay on your machine.">
 <style>
 :root {
-  --bg: #f7f8fb;
-  --surface: #ffffff;
-  --surface-2: #eef1f7;
-  --text: #1c2130;
-  --muted: #5a6376;
-  --accent: #4f46e5;
-  --accent-soft: #e5e4fb;
-  --border: #d9dee9;
-  --code-bg: #14182280;
-  --code-fg: #e8ebf4;
-  --code-block-bg: #171b26;
-  --ok: #0f7b52;
-  --warn: #9a5b00;
+  color-scheme: dark;
+  --bg: #0b0d12;
+  --surface: #11151d;
+  --surface-2: #171d27;
+  --text: #f3f5f8;
+  --muted: #a2acba;
+  --accent: #c6f36a;
+  --accent-strong: #d9ff91;
+  --accent-soft: #29351d;
+  --violet: #a99aff;
+  --border: #29313d;
+  --code-bg: #ffffff12;
+  --code-fg: #e8edf5;
+  --code-block-bg: #090b10;
+  --ok: #74dda8;
+  --warn: #ffc46b;
+  --wrap: 76rem;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1219;
-    --surface: #171b26;
-    --surface-2: #1e2330;
-    --text: #e8ebf4;
-    --muted: #9aa3b8;
-    --accent: #8b85f4;
-    --accent-soft: #2b2a4a;
-    --border: #2a3040;
-    --code-bg: #00000066;
-    --code-fg: #e8ebf4;
-    --code-block-bg: #10131c;
-    --ok: #4cc596;
-    --warn: #e2a94f;
+    color-scheme: dark;
+  }
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f5f6f2;
+    --surface: #ffffff;
+    --surface-2: #edf0e8;
+    --text: #151a18;
+    --muted: #56605d;
+    --accent: #476b13;
+    --accent-strong: #294700;
+    --accent-soft: #e6efd4;
+    --violet: #5c4cb0;
+    --border: #d8dfd2;
+    --code-bg: #17201412;
+    --code-fg: #e8edf5;
+    --code-block-bg: #151a18;
+    --ok: #176b46;
+    --warn: #875000;
   }
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+html { scroll-behavior: smooth; scroll-padding-top: 5.5rem; }
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse at 12% 5%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 88% 22%, color-mix(in srgb, var(--violet) 7%, transparent), transparent 34rem),
+    var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  line-height: 1.65;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  line-height: 1.7;
   font-size: 16px;
+  text-rendering: optimizeLegibility;
 }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--accent-strong); text-decoration-thickness: .08em; text-underline-offset: .2em; }
 a:hover { text-decoration: underline; }
-.wrap { max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
+a:focus-visible, .btn:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
+.wrap { width: min(var(--wrap), calc(100% - 3rem)); margin: 0 auto; }
 
 nav.top {
   position: sticky; top: 0; z-index: 10;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
 }
 nav.top .wrap {
-  display: flex; align-items: center; gap: 1rem;
-  padding-top: .6rem; padding-bottom: .6rem;
-  overflow-x: auto; white-space: nowrap;
+  min-height: 4.25rem; display: flex; align-items: center; gap: 1.15rem;
+  overflow-x: auto; white-space: nowrap; scrollbar-width: none;
 }
-nav.top .brand { font-weight: 700; color: var(--text); }
-nav.top a.link { color: var(--muted); font-size: .9rem; }
-nav.top a.link:hover { color: var(--accent); text-decoration: none; }
+nav.top .brand { font-weight: 760; letter-spacing: -.03em; color: var(--text); margin-right: auto; }
+nav.top .brand::before { content: ""; display: inline-block; width: .62rem; height: .62rem; margin-right: .55rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 1.1rem color-mix(in srgb, var(--accent) 65%, transparent); }
+nav.top a.link { color: var(--muted); font-size: .82rem; }
+nav.top a.link:hover { color: var(--text); text-decoration: none; }
 
-header.hero { padding: 3.5rem 0 2.5rem; }
-header.hero h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.2; margin: 0 0 .75rem; }
-header.hero p.tag { font-size: 1.1rem; color: var(--muted); max-width: 44rem; margin: 0 0 1.5rem; }
-.pills { display: flex; flex-wrap: wrap; gap: .5rem; }
+header.hero { position: relative; overflow: hidden; padding: clamp(4rem, 8vw, 7.8rem) 0 clamp(3.5rem, 6vw, 6rem); }
+header.hero::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(22rem, .92fr); align-items: center; gap: clamp(2rem, 6vw, 5rem); }
+.hero-copy { position: relative; z-index: 1; }
+.eyebrow { display: inline-flex; align-items: center; gap: .5rem; margin: 0 0 1.2rem; color: var(--accent-strong); font-size: .74rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+.eyebrow::before { content: ""; width: 1.35rem; height: 1px; background: currentColor; }
+header.hero h1 { max-width: 12ch; font-size: clamp(3rem, 7.2vw, 6.1rem); letter-spacing: -.075em; line-height: .98; margin: 0 0 1.35rem; }
+header.hero h1 em { color: var(--accent); font-style: normal; }
+header.hero p.tag { font-size: clamp(1rem, 1.4vw, 1.2rem); color: var(--muted); max-width: 39rem; margin: 0 0 1.65rem; line-height: 1.75; }
+.pills { display: flex; flex-wrap: wrap; gap: .45rem; max-width: 42rem; }
 .pill {
-  display: inline-block; padding: .3rem .8rem; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent);
-  font-size: .82rem; font-weight: 600;
+  display: inline-block; padding: .28rem .68rem; border-radius: 999px;
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--muted);
+  font-size: .74rem; font-weight: 650;
 }
-.cta { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .75rem; }
+.cta { margin-top: 1.75rem; display: flex; flex-wrap: wrap; gap: .7rem; }
 .btn {
-  display: inline-block; padding: .55rem 1.1rem; border-radius: .5rem;
-  font-weight: 600; font-size: .95rem; border: 1px solid var(--border);
-  background: var(--surface); color: var(--text);
+  display: inline-flex; align-items: center; gap: .55rem; padding: .72rem 1.05rem; border-radius: .65rem;
+  font-weight: 700; font-size: .88rem; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); transition: transform .18s ease, border-color .18s ease, background .18s ease;
 }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn:hover { text-decoration: none; filter: brightness(1.05); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #11150c; }
+.btn:hover { text-decoration: none; transform: translateY(-2px); border-color: var(--accent); }
+.btn.primary:hover { background: var(--accent-strong); }
+.showcase { position: relative; min-height: 24rem; border: 1px solid #ffffff22; border-radius: 1.2rem; padding: 1rem; overflow: hidden; background: linear-gradient(145deg, #191f2a, #0e1118 72%); box-shadow: 0 2rem 6rem #0006, inset 0 1px #ffffff0c; }
+.showcase::before, .showcase::after { content: ""; position: absolute; border-radius: 50%; filter: blur(1px); pointer-events: none; }
+.showcase::before { width: 19rem; height: 19rem; right: -5rem; top: -7rem; background: radial-gradient(circle, #b79bff45, transparent 68%); }
+.showcase::after { width: 18rem; height: 18rem; left: -8rem; bottom: -9rem; background: radial-gradient(circle, #b9ef5d22, transparent 70%); }
+.showcase-bar, .showcase-meta, .workflow, .timeline { position: relative; z-index: 1; }
+.showcase-bar { display: flex; align-items: center; justify-content: space-between; color: #aeb7c5; font: 650 .68rem/1.2 ui-monospace, monospace; letter-spacing: .09em; text-transform: uppercase; }
+.live-dot { color: #c6f36a; }
+.scene { position: relative; height: 15rem; margin: 1.1rem 0 .95rem; border-radius: .7rem; overflow: hidden; background: linear-gradient(180deg, #707bad 0%, #bd9aa0 42%, #f4b56c 72%, #7a665f 100%); }
+.scene::before { content: ""; position: absolute; width: 7.5rem; height: 7.5rem; right: 17%; top: 14%; border-radius: 50%; background: #ffdc9a; box-shadow: 0 0 4.5rem #ffd58b99; }
+.scene::after { content: ""; position: absolute; inset: 30% -10% -12%; background: linear-gradient(145deg, transparent 28%, #343b4c 28% 55%, transparent 55%), linear-gradient(35deg, transparent 24%, #202b35 24% 62%, transparent 62%), linear-gradient(170deg, transparent 50%, #101a1d 50%); }
+.scene-label { position: absolute; z-index: 1; left: .9rem; bottom: .8rem; color: #fff; font: 650 .68rem/1.2 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 1px 8px #000; }
+.showcase-meta { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #dce1e9; font-size: .76rem; }
+.showcase-meta strong { color: #fff; font-size: .85rem; }
+.workflow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: .55rem; margin-top: 1rem; }
+.node { padding: .55rem .4rem; border: 1px solid #ffffff20; border-radius: .5rem; background: #ffffff08; text-align: center; color: #f0f3f7; font: 650 .68rem/1.2 ui-monospace, monospace; }
+.node small { display: block; color: #9aa5b4; font: 500 .58rem/1.4 system-ui, sans-serif; }
+.connector { height: 1px; width: .8rem; background: var(--accent); box-shadow: 0 0 .5rem #c6f36a88; }
+.timeline { height: 3px; margin-top: 1.1rem; border-radius: 2px; background: linear-gradient(90deg, var(--accent) 0 42%, #ffffff18 42%); }
+.timeline::after { content: ""; display: block; width: .58rem; height: .58rem; margin-left: 42%; transform: translateY(-40%); border: 2px solid var(--accent); border-radius: 50%; background: #11151d; }
 
-section { padding: 2.2rem 0; border-top: 1px solid var(--border); }
-h2 { font-size: 1.45rem; margin: 0 0 1rem; }
-h3 { font-size: 1.1rem; margin: 1.6rem 0 .6rem; }
-p, ul, ol { max-width: 46rem; }
-li { margin: .25rem 0; }
+section { padding: clamp(2.8rem, 5vw, 4.8rem) 0; border-top: 1px solid var(--border); }
+section h2 { max-width: 28ch; font-size: clamp(1.7rem, 3vw, 2.35rem); letter-spacing: -.045em; line-height: 1.15; margin: 0 0 1.2rem; }
+h3 { font-size: 1.08rem; letter-spacing: -.018em; margin: 2rem 0 .6rem; }
+p, ul, ol { max-width: 54rem; }
+li { margin: .32rem 0; }
 .muted { color: var(--muted); }
-.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); max-width: none; }
+.grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); max-width: none; margin: 1.8rem 0 2.5rem; }
 .card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: .7rem; padding: 1rem 1.1rem;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 96%, var(--accent) 4%), var(--surface)); border: 1px solid var(--border);
+  border-radius: .85rem; padding: 1.15rem 1.25rem; box-shadow: inset 0 1px #ffffff08;
 }
-.card h3 { margin: 0 0 .4rem; font-size: 1rem; }
-.card p { margin: 0; font-size: .92rem; color: var(--muted); }
+.card h3 { margin: 0 0 .45rem; font-size: .98rem; }
+.card p { margin: 0; font-size: .91rem; color: var(--muted); }
 
 code {
   font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, Menlo, monospace;
-  font-size: .86em;
-  background: var(--code-bg); color: inherit;
-  padding: .12em .38em; border-radius: .32em;
-}
-@media (prefers-color-scheme: light) {
-  code { background: var(--surface-2); }
+  font-size: .84em; background: var(--code-bg); color: inherit; padding: .14em .38em; border-radius: .32em;
 }
 pre {
-  background: var(--code-block-bg); color: var(--code-fg);
-  border: 1px solid var(--border); border-radius: .6rem;
-  padding: .9rem 1.1rem; overflow-x: auto;
-  max-width: 46rem; line-height: 1.55;
+  background: var(--code-block-bg); color: var(--code-fg); border: 1px solid var(--border); border-radius: .75rem;
+  padding: 1rem 1.15rem; overflow-x: auto; max-width: 54rem; line-height: 1.65; box-shadow: 0 .8rem 2rem #0002;
 }
 pre code { background: none; padding: 0; font-size: .84rem; color: inherit; }
-.comment { color: #8a93a8; }
+.comment { color: #9ba6b8; }
 
-.tablewrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: .6rem; }
-table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: .9rem; background: var(--surface); }
-th, td { text-align: left; padding: .55rem .8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { background: var(--surface-2); font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; }
+.tablewrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: .8rem; margin: 1rem 0 1.8rem; }
+table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: .88rem; background: var(--surface); }
+th, td { text-align: left; padding: .7rem .85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--surface-2); color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
+td:first-child { color: var(--text); font-weight: 630; }
 tr:last-child td { border-bottom: none; }
 
-.flow { display: flex; flex-direction: column; gap: .55rem; max-width: 46rem; counter-reset: step; }
+.flow { display: flex; flex-direction: column; gap: .65rem; max-width: 54rem; counter-reset: step; }
 .step {
-  background: var(--surface); border: 1px solid var(--border); border-radius: .6rem;
-  padding: .7rem .95rem .7rem 3rem; position: relative; font-size: .94rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: .75rem;
+  padding: .85rem 1rem .85rem 3.4rem; position: relative; font-size: .94rem;
 }
 .step::before {
   counter-increment: step; content: counter(step);
-  position: absolute; left: .85rem; top: .78rem;
-  width: 1.45rem; height: 1.45rem; border-radius: 50%;
-  background: var(--accent); color: #fff; font-weight: 700; font-size: .8rem;
+  position: absolute; left: 1rem; top: .9rem;
+  width: 1.45rem; height: 1.45rem; border-radius: .45rem;
+  background: var(--accent); color: #11150c; font-weight: 800; font-size: .8rem;
   display: flex; align-items: center; justify-content: center;
 }
 .step strong { display: block; }
 .step span { color: var(--muted); font-size: .88rem; }
 
-.diagram { max-width: 46rem; }
+.diagram { max-width: 54rem; padding: 1rem; border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); }
 .diagram svg { width: 100%; height: auto; display: block; }
 .callout {
-  border-left: 4px solid var(--accent); background: var(--surface);
-  border-radius: .4rem; padding: .75rem 1rem; max-width: 46rem; font-size: .93rem;
+  border: 1px solid var(--border); border-left: 3px solid var(--accent); background: var(--surface);
+  border-radius: .65rem; padding: .85rem 1rem; max-width: 54rem; font-size: .93rem;
 }
 .callout.warn { border-left-color: var(--warn); }
 .tree { font-size: .84rem; }
-footer { border-top: 1px solid var(--border); padding: 2rem 0 3rem; color: var(--muted); font-size: .88rem; }
+footer { border-top: 1px solid var(--border); padding: 2.5rem 0 3.2rem; color: var(--muted); font-size: .88rem; background: #00000012; }
 footer p { max-width: none; }
+footer .footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem 2rem; }
+footer .copyright { color: var(--text); font-weight: 650; }
+@media (max-width: 760px) {
+  .wrap { width: min(var(--wrap), calc(100% - 2rem)); }
+  nav.top .wrap { gap: 1rem; min-height: 3.8rem; }
+  nav.top .brand { position: sticky; left: 0; background: var(--bg); padding-right: .25rem; }
+  .hero-grid { grid-template-columns: 1fr; }
+  header.hero { padding-top: 3.7rem; }
+  header.hero h1 { max-width: 10ch; font-size: clamp(3rem, 13vw, 5rem); }
+  .showcase { min-height: auto; }
+  .scene { height: clamp(12rem, 60vw, 17rem); }
+  section { padding: 2.8rem 0; }
+}
+@media (max-width: 420px) {
+  .wrap { width: calc(100% - 1.4rem); }
+  .workflow { gap: .28rem; }
+  .connector { width: .45rem; }
+  .node { padding: .5rem .15rem; font-size: .6rem; }
+  .node small { font-size: .53rem; }
+  .showcase { padding: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
 </style>
 </head>
 <body>
@@ -172,27 +237,40 @@ footer p { max-width: none; }
 
 <header class="hero">
   <div class="wrap">
-    <h1>OpenVideo Studio</h1>
-    <p class="tag">
-      A ready-to-use, local-first ComfyUI distribution for AI video. One command
-      installs everything — Wan 2.2 models, LTX-Video nodes, and a curated
-      video toolchain — and nothing you create ever leaves your machine.
-    </p>
-    <div class="pills">
-      <span class="pill">Windows</span>
-      <span class="pill">Linux</span>
-      <span class="pill">macOS</span>
-      <span class="pill">Wan 2.2</span>
-      <span class="pill">LTX-Video</span>
-      <span class="pill">Curated nodes</span>
-      <span class="pill">CUDA 12.8 / 12.1 / 11.8</span>
-      <span class="pill">AMD DirectML</span>
-      <span class="pill">CPU fallback</span>
-      <span class="pill">MIT licensed</span>
-    </div>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/melayyoub/openvideo-studio">View on GitHub</a>
-      <a class="btn" href="https://comfyui.reallexi.io/">Project website</a>
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Your creative pipeline, on your machine</p>
+        <h1>Make more.<br><em>Send less.</em></h1>
+        <p class="tag">
+          A ready-to-use, local-first ComfyUI studio for AI video. Set up Wan,
+          LTX-Video, and a considered node stack in one repeatable environment.
+          Your prompts, source images, and renders stay on your machine.
+        </p>
+        <div class="pills">
+          <span class="pill">Windows · Linux · macOS</span>
+          <span class="pill">Wan 2.2</span>
+          <span class="pill">LTX-Video</span>
+          <span class="pill">CUDA · ROCm · DirectML · CPU</span>
+          <span class="pill">Open source · MIT</span>
+        </div>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/melayyoub/openvideo-studio">Explore the repository <span aria-hidden="true">↗</span></a>
+          <a class="btn" href="#quick-start">Get started <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <aside class="showcase" aria-label="Illustration of a local video pipeline">
+        <div class="showcase-bar"><span>OpenVideo Studio</span><span class="live-dot">● &nbsp;LOCAL PIPELINE</span></div>
+        <div class="scene" role="img" aria-label="Abstract sunset over a mountain landscape">
+          <span class="scene-label">A frame from your next idea</span>
+        </div>
+        <div class="showcase-meta"><span><strong>One local workspace</strong><br>Bring models, nodes, and ideas together.</span><span>01 — 03</span></div>
+        <div class="workflow" aria-label="Illustrated pipeline: prompt to model to video">
+          <div class="node">PROMPT<small>your idea</small></div><span class="connector" aria-hidden="true"></span>
+          <div class="node">MODEL<small>Wan · LTX</small></div><span class="connector" aria-hidden="true"></span>
+          <div class="node">VIDEO<small>local render</small></div>
+        </div>
+        <div class="timeline" aria-hidden="true"></div>
+      </aside>
     </div>
   </div>
 </header>
@@ -227,7 +305,7 @@ footer p { max-width: none; }
         <tr><td>Git</td><td>Required for ComfyUI and Manager clone/update</td></tr>
         <tr><td>curl</td><td>Required by the Windows model downloader (bundled with Windows 10/11)</td></tr>
         <tr><td>ffmpeg</td><td>Required for normal video workflows</td></tr>
-        <tr><td>GPU</td><td>NVIDIA CUDA GPU recommended; AMD GPUs supported on Windows via DirectML (selectable at install and launch); CPU supported but slow</td></tr>
+        <tr><td>GPU</td><td>NVIDIA CUDA; supported AMD Radeon cards via ROCm on Windows; AMD/Intel cards via DirectML; CPU supported but slow</td></tr>
         <tr><td>Disk</td><td>Substantial free space for PyTorch, ComfyUI, models, and outputs</td></tr>
       </table>
     </div>
@@ -263,6 +341,16 @@ footer p { max-width: none; }
       <code>onnxruntime-directml</code> instead of the CUDA builds.
     </p>
 
+    <h3>Supported AMD Radeon GPUs on Windows (ROCm)</h3>
+    <pre><code>npm run wstart:amd</code></pre>
+    <p>
+      The launcher provisions a separate ROCm environment on first use and
+      starts ComfyUI on the Radeon GPU. AMD's Windows wheels require CPython
+      3.11–3.13. If your card is not detected automatically, set
+      <code>OVS_ROCM_GFX</code> to its supported architecture. Use DirectML for
+      AMD or Intel adapters outside the ROCm support list.
+    </p>
+
     <h3>Linux</h3>
     <pre><code>chmod +x install.sh
 CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
@@ -280,7 +368,7 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
 <span class="comment"># Linux / macOS</span>
 ./ComfyUI/.venv/bin/python ./wan2_cli.py start --path . --port 8188</code></pre>
     <p>
-      Pick the GPU explicitly with <code>--device gpu|directml|cpu</code>, or
+      Pick the GPU explicitly with <code>--device gpu|rocm|directml|cpu</code>, or
       use the Windows npm shortcuts: <code>npm run wstart:cuda</code>,
       <code>npm run wstart:amd</code>, <code>npm run wstart:cpu</code>
       (<code>npm run wstart</code> auto-detects).
@@ -694,10 +782,12 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
     <h3>The AMD GPU is not being used</h3>
     <p>
       With both NVIDIA and AMD cards installed, <code>auto</code> prefers CUDA.
-      Force the AMD path with <code>npm run wstart:amd</code> (or
-      <code>--device directml</code>); the first run provisions
-      <code>ComfyUI\.venv-directml</code>, which downloads several GB. Verify
-      the DirectML environment directly:
+      For a supported Radeon, force ROCm with <code>npm run wstart:amd</code>;
+      its first run provisions <code>ComfyUI\.venv-rocm</code>. If ROCm does
+      not support your adapter, use <code>--device directml</code> instead; the
+      first run provisions <code>ComfyUI\.venv-directml</code>. Verify the
+      selected backend in ComfyUI's startup log. For DirectML, check the
+      adapter directly:
     </p>
     <pre><code>.\ComfyUI\.venv-directml\Scripts\python.exe -c "import torch_directml; print(torch_directml.is_available(), torch_directml.device_name(0))"</code></pre>
     <p>
@@ -731,11 +821,11 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
 <footer>
   <div class="wrap">
     <p>
-      Distributed under the MIT License (project code and documentation only).
-      This is a community-maintained installer — it is not the upstream ComfyUI
-      or Wan project, and model weights carry their own upstream terms.
+      <span class="copyright">© 2026 Reallexi LLC</span> · Project-authored code
+      and documentation are distributed under the MIT License. Adapted upstream
+      components and model weights retain their own licenses and terms.
     </p>
-    <p>
+    <p class="footer-row">
       <a href="https://github.com/melayyoub/openvideo-studio">GitHub</a> ·
       <a href="https://comfyui.reallexi.io/">comfyui.reallexi.io</a>
     </p>
