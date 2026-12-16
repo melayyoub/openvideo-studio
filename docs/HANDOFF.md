@@ -11,6 +11,6 @@ Done
 - README, docs/windows-installer.md and site/index.html are updated. Tests: `tests/test_port_validation.py` 44 passing.
 
 Open
-- `reallexi_handoff/config.json` still points the pipeline at `http://127.0.0.1:8188`, which is now the gateway and returns 401 without credentials. Point it at the ComfyUI it should use (8189 AMD or 8190 NVIDIA), or route it through the gateway with an API key.
+- `reallexi_handoff/config.json` points at `http://127.0.0.1:8188`, the MultiAIUI gateway, which tracks and queues the calls. It sends no extra header and needs none once the gateway runs the keyless-API build.
 - While the gateway runs with managed workers, 8189 and 8190 are taken. Use the gateway, or stop it before starting a standalone ComfyUI.
 - Pages workflow: upgraded to checkout v7, configure-pages v6, upload-pages-artifact v5 and deploy-pages v5. The v3/v4 pair failed with "No artifacts named github-pages".
