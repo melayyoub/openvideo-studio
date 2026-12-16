@@ -162,7 +162,8 @@ adapter index to override the selection. npm shortcuts are available
 on Windows:
 
 ```powershell
-npm run wstart          # auto-detect
+npm run wstart          # the MultiAIUI gateway on 8188 with every GPU (one ComfyUI if it is not installed)
+npm run wstart:comfy    # one ComfyUI, auto-detected device
 npm run wstart:cuda     # force the NVIDIA GPU
 npm run wstart:amd      # force the AMD GPU (ROCm)
 npm run wstart:directml # force the AMD GPU (DirectML, legacy)
@@ -220,7 +221,7 @@ Reserve headroom for the desktop, in GB:
 
 ```powershell
 $env:OVS_COMFYUI_ARGS = "--reserve-vram 6"
-npm run wstart
+npm run wstart:comfy
 ```
 
 Size it from what the desktop already holds on that card — the compositor

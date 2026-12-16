@@ -371,7 +371,8 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
       Pick the GPU explicitly with <code>--device gpu|rocm|directml|cpu</code>, or
       use the Windows npm shortcuts: <code>npm run wstart:cuda</code>,
       <code>npm run wstart:amd</code>, <code>npm run wstart:cpu</code>
-      (<code>npm run wstart</code> auto-detects).
+      (<code>npm run wstart:comfy</code> auto-detects; <code>npm run wstart</code> starts the
+      MultiAIUI gateway on 8188 when it is installed next to this project).
       Then open <code>http://127.0.0.1:8190</code> (NVIDIA; AMD uses 8189) and verify the backend:
     </p>
     <pre><code>curl http://127.0.0.1:8190/system_stats</code></pre>
@@ -401,7 +402,7 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
       and launches from it — later selections reuse it instantly. On Windows,
       npm shortcuts select the device directly:
       <code>npm run wstart:cuda</code>, <code>npm run wstart:amd</code>, and
-      <code>npm run wstart:cpu</code> (<code>npm run wstart</code> keeps
+      <code>npm run wstart:cpu</code> (<code>npm run wstart:comfy</code> keeps
       auto-detection).
     </p>
     <div class="tablewrap">
