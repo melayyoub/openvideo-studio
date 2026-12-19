@@ -23,6 +23,11 @@ These overrides apply to the Wan family only; the LTX and text-encoder
 families always resolve through their pinned manifest entries, which change
 only through a reviewed pull request.
 
+The curated Audio Separation custom node uses TorchAudio's
+`HDEMUCS_HIGH_MUSDB_PLUS` checkpoint. TorchAudio fetches it on first use into
+the Torch model cache; it is separate from the Hugging Face model selections in
+`config/models.json` and is not downloaded by the project installer.
+
 The same rule applies to workflow exports. Examples with unknown redistribution
 terms, unverifiable creator attribution, embedded account metadata, or
 third-party temporary assets are excluded rather than republished without

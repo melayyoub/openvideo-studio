@@ -7,9 +7,9 @@
 video on Windows, Linux, and macOS. One command produces a working studio: an
 isolated Python environment, the PyTorch backend you select (NVIDIA CUDA, AMD
 DirectML on Windows, or CPU), a
-curated custom-node stack (LTX-Video, VideoHelperSuite, KJNodes) at pinned
-commits, optional ComfyUI Manager, and official ComfyUI-packaged Wan 2.2
-text-to-video and image-to-video model files.
+curated custom-node stack (LTX-Video, VideoHelperSuite, KJNodes, TRELLIS2, and
+audio separation) at pinned commits, optional ComfyUI Manager, and verified
+Wan/LTX model files managed through the versioned model manifest.
 
 This repository is designed for creators and developers who want a repeatable
 local AI video setup without sending prompts, source images, or generated media
@@ -30,7 +30,12 @@ A self-contained deep-detail reference page is also published from `site/` at
 - Wan 2.2 5B, 14B text-to-video, and 14B image-to-video model selections
 - Curated required custom nodes (LTX-Video, VideoHelperSuite, KJNodes)
   installed from pinned commits in `config/nodes.json`
+- Audio stem separation and editing nodes, plus TRELLIS.2, installed from the
+  same pinned custom-node manifest
 - Optional ComfyUI Manager integration
+- Model downloads selected by `-Models` / `--models`, pinned and SHA-256
+  checked from `config/models.json`; ComfyUI Manager remains available for
+  additional nodes and models
 - Local-only binding by default in the launcher
 - Scoped Windows virtual-environment lock detection
 - Bounded retry and resume controls for large package/model downloads
@@ -256,6 +261,14 @@ Re-clone the node from its upstream to fix both. ComfyUI imports every
 directory under `custom_nodes` whatever its name, so move the old copy out of
 that folder rather than renaming it in place.
 
+The pinned node manifest installs the project's supported custom-node set on
+both Windows and Unix. Use ComfyUI-Manager for additional nodes and ad hoc model
+downloads; use the project model selections (`5b`, `14b`, `i2v`, `ltx`, `ltx2`,
+or `all`) when you want repeatable, checksum-verified project model installs.
+The Audio Separation node downloads its Hybrid Demucs checkpoint through
+TorchAudio on first use and stores it in Torch's model cache; it is not one of
+the Hugging Face artifacts in `config/models.json`.
+
 ### Memory and model-loading errors on Windows
 
 `OSError 1455` ("the paging file is too small") and
@@ -379,6 +392,7 @@ Both installers install the curated video node stack from
 | `ComfyUI-VideoHelperSuite` | Video load, combine, and export helpers |
 | `ComfyUI-KJNodes` | Utility nodes required by Wan and LTX workflows |
 | `ComfyUI-TRELLIS2` | TRELLIS.2 image-to-3D nodes, including `LoadTrellis2Models` |
+| `audio-separation-nodes-comfyui` | Hybrid Demucs stem separation, audio editing, tempo, and audio/video nodes |
 
 Each node is cloned from its upstream GitHub repository and checked out at the
 pinned commit recorded in the manifest; its `requirements.txt` is installed

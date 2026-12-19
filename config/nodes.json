@@ -24,6 +24,12 @@
       "repository": "https://github.com/PozzettiAndrea/ComfyUI-TRELLIS2.git",
       "revision": "3e696f2cf174dba141c9efce0205e9a2d87e908a",
       "purpose": "TRELLIS.2 image-to-3D nodes, including LoadTrellis2Models"
+    },
+    {
+      "name": "audio-separation-nodes-comfyui",
+      "repository": "https://github.com/christian-byrne/audio-separation-nodes-comfyui.git",
+      "revision": "ac339561973f0c1e56db2f9d40f11b0fddda6763",
+      "purpose": "Audio stem separation, combine, crop, tempo, and video-audio nodes"
     }
   ]
 }

@@ -119,6 +119,14 @@ foreach ($manifestNode in $nodeManifest.nodes) {
     throw "Node manifest revision must be a pinned commit: $($manifestNode.revision)"
   }
 }
+if (@($nodeManifest.nodes | Where-Object name -eq 'audio-separation-nodes-comfyui').Count -ne 1) {
+  throw 'The pinned audio-separation custom node must be present exactly once.'
+}
+$audioSeparationNode = $nodeManifest.nodes | Where-Object name -eq 'audio-separation-nodes-comfyui'
+if ($audioSeparationNode.repository -ne 'https://github.com/christian-byrne/audio-separation-nodes-comfyui.git' -or
+    [string] $audioSeparationNode.revision -ne 'ac339561973f0c1e56db2f9d40f11b0fddda6763') {
+  throw 'The audio-separation custom node must use the reviewed upstream and pinned commit.'
+}
 Write-Output 'PASS: parsed the versioned node manifest with pinned commits'
 
 $workflowSanitizer = Join-Path $repositoryRoot 'scripts\sanitize_workflows.py'

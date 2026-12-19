@@ -283,9 +283,9 @@ footer .copyright { color: var(--text); font-weight: 650; }
       around a local ComfyUI checkout. One command clones or updates ComfyUI,
       builds a dedicated Python virtual environment, installs the PyTorch build
       that matches your GPU (or CPU), installs the curated custom-node stack
-      (LTX-Video, VideoHelperSuite, KJNodes) at pinned commits, optionally adds
-      ComfyUI&nbsp;Manager, and downloads the official ComfyUI-packaged Wan 2.2
-      model files from a pinned, reviewed source.
+      (LTX-Video, VideoHelperSuite, KJNodes, TRELLIS2, and audio separation)
+      at pinned commits, optionally adds ComfyUI&nbsp;Manager, and downloads
+      checksum-verified Wan/LTX model files from the versioned manifest.
     </p>
     <div class="grid">
       <div class="card"><h3>Local by default</h3><p>The launcher binds to 127.0.0.1. Nothing leaves your machine unless you explicitly bind to all interfaces.</p></div>
@@ -501,6 +501,12 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
       Unix installs stay byte-for-byte consistent and a truncated download can
       never sit silently in the tree.
     </p>
+    <p>
+      Use ComfyUI-Manager for additional nodes and ad hoc model downloads. The
+      Audio Separation node fetches its Hybrid Demucs checkpoint through
+      TorchAudio on first use and stores it in Torch's model cache; that
+      checkpoint is separate from this Hugging Face manifest.
+    </p>
     <div class="tablewrap">
       <table>
         <tr><th>Selection</th><th>Diffusion models</th><th>VAE</th><th>Text encoder</th></tr>
@@ -570,6 +576,8 @@ CUDA=cu128 MODELS=5b WITH_MANAGER=true START=false ./install.sh</code></pre>
         <tr><td><code>ComfyUI-LTXVideo</code></td><td>Lightricks</td><td>LTX-Video 0.9.x nodes — optional for LTX-2, whose pipeline ships in ComfyUI core</td></tr>
         <tr><td><code>ComfyUI-VideoHelperSuite</code></td><td>Kosinkadink</td><td>Video load, combine, and export helpers used by most video workflows</td></tr>
         <tr><td><code>ComfyUI-KJNodes</code></td><td>kijai</td><td>Utility nodes commonly required by Wan and LTX example workflows</td></tr>
+        <tr><td><code>ComfyUI-TRELLIS2</code></td><td>PozzettiAndrea</td><td>TRELLIS.2 image-to-3D nodes</td></tr>
+        <tr><td><code>audio-separation-nodes-comfyui</code></td><td>christian-byrne</td><td>Hybrid Demucs stem separation, audio editing, tempo, and audio/video nodes</td></tr>
       </table>
     </div>
     <div class="callout" style="margin-top:1rem">
