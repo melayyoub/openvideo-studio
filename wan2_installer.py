@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from textwrap import dedent
 from typing import Optional, List
@@ -35,6 +36,7 @@ VENV_DIR = ".venv"
 DEFAULT_PORT = DEVICE_PORTS["cuda"]  # the installer starts a CUDA ComfyUI
 # Keep in sync with install.ps1, which clones the same repository.
 COMFYUI_GIT_URL = "https://github.com/Comfy-Org/ComfyUI.git"
+COMFYUI_TAG_PATTERN = re.compile(r"^v\d+\.\d+\.\d+$")
 
 CONFIG_DIR = Path(__file__).resolve().parent / "config"
 MODEL_MANIFEST = json.loads((CONFIG_DIR / "models.json").read_text(encoding="utf-8"))
@@ -110,22 +112,122 @@ def comfy_root(base: Path) -> Path:
     return base / COMFY_DIR
 
 
+def parse_comfyui_tags(output: str) -> tuple[str, str]:
+    """Return the newest stable semantic-version tag and its commit hash."""
+    for line in output.splitlines():
+        match = re.fullmatch(r"([0-9a-f]{40})\s+refs/tags/(v\d+\.\d+\.\d+)", line.strip())
+        if match and COMFYUI_TAG_PATTERN.fullmatch(match.group(2)):
+            return match.group(2), match.group(1)
+    raise RuntimeError("No stable ComfyUI version tags were found upstream.")
+
+
+def latest_comfyui_tag(dry: bool = False) -> tuple[str, str]:
+    command = [
+        "git", "ls-remote", "--tags", "--refs", "--sort=-version:refname",
+        COMFYUI_GIT_URL, "refs/tags/v*",
+    ]
+    if dry:
+        log("DRYRUN: resolve latest stable ComfyUI version tag from GitHub")
+        return "v<latest>", "0" * 40
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError("Unable to query ComfyUI version tags from GitHub.")
+    return parse_comfyui_tags(result.stdout)
+
+
 # --------------------------- clone ComfyUI (subfolder) ------------------------
 
 
 def clone_comfy(base: Path, dry: bool = False) -> None:
     """
     Ensure ComfyUI exists at <base>/ComfyUI ONLY.
-    - If <base>/ComfyUI doesn't exist -> clone there.
-    - If exists and is a git repo -> git pull.
+    - If <base>/ComfyUI doesn't exist -> clone the newest stable version tag.
+    - If it exists and is a git repo -> update to that tag without discarding edits.
     - If exists, empty dir -> clone into '.' with cwd=comfy.
     - If exists and non-empty & not a repo -> raise a clear error.
     """
     comfy = comfy_root(base)
+    tag, revision = latest_comfyui_tag(dry=dry)
     if comfy.exists():
         if (comfy / ".git").exists():
-            log("ComfyUI already cloned — pulling latest.")
-            run(["git", "pull", "--ff-only"], cwd=comfy, dry=dry)
+            log(f"Updating ComfyUI to {tag} ({revision[:8]}).")
+            if dry:
+                run(["git", "fetch", "origin", f"refs/tags/{tag}:refs/tags/{tag}"], cwd=comfy, dry=True)
+                run(["git", "checkout", "--detach", revision], cwd=comfy, dry=True)
+                return
+            status = subprocess.run(
+                ["git", "status", "--porcelain", "--untracked-files=no"],
+                cwd=comfy, capture_output=True, text=True,
+            )
+            if status.returncode != 0:
+                raise RuntimeError("Unable to inspect the ComfyUI working tree.")
+            stash_message = None
+            if status.stdout.strip():
+                stash_message = f"custom-wan-installer-before-update-{datetime.now():%Y%m%d-%H%M%S}"
+                run(["git", "stash", "push", "--message", stash_message], cwd=comfy)
+            backup_branch = None
+            stash_pop_attempted = False
+            try:
+                run(["git", "fetch", "origin", f"refs/tags/{tag}:refs/tags/{tag}"], cwd=comfy)
+                fetched = subprocess.run(
+                    ["git", "rev-parse", f"refs/tags/{tag}"],
+                    cwd=comfy, capture_output=True, text=True,
+                )
+                if fetched.returncode != 0 or fetched.stdout.strip() != revision:
+                    raise RuntimeError(f"ComfyUI tag {tag} did not resolve to the queried commit.")
+                current = subprocess.run(
+                    ["git", "rev-parse", "HEAD"], cwd=comfy, capture_output=True, text=True,
+                )
+                if current.returncode != 0:
+                    raise RuntimeError("Unable to inspect the current ComfyUI revision.")
+                ancestry = subprocess.run(
+                    ["git", "merge-base", "--is-ancestor", current.stdout.strip(), revision],
+                    cwd=comfy, capture_output=True,
+                )
+                if ancestry.returncode != 0:
+                    backup_branch = f"custom-wan-backup-comfyui-{datetime.now():%Y%m%d-%H%M%S}"
+                    run(["git", "branch", backup_branch, current.stdout.strip()], cwd=comfy)
+                    commits = subprocess.run(
+                        ["git", "rev-list", "--reverse", "HEAD", "--not", revision],
+                        cwd=comfy, capture_output=True, text=True,
+                    )
+                    if commits.returncode != 0:
+                        raise RuntimeError("Unable to inspect local ComfyUI commits.")
+                    custom_node_commits = []
+                    for commit in commits.stdout.splitlines():
+                        changed_paths = subprocess.run(
+                            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", commit],
+                            cwd=comfy, capture_output=True, text=True,
+                        )
+                        if changed_paths.returncode != 0:
+                            raise RuntimeError(f"Unable to inspect local ComfyUI commit {commit}.")
+                        paths = [path for path in changed_paths.stdout.splitlines() if path]
+                        if paths and all(path.startswith("custom_nodes/") for path in paths):
+                            custom_node_commits.append(commit)
+                run(["git", "checkout", "--detach", revision], cwd=comfy)
+                try:
+                    for commit in custom_node_commits if backup_branch else []:
+                        run(["git", "cherry-pick", "--no-edit", commit], cwd=comfy)
+                except Exception:
+                    subprocess.run(["git", "cherry-pick", "--abort"], cwd=comfy, capture_output=True)
+                    if backup_branch:
+                        run(["git", "checkout", "--detach", backup_branch], cwd=comfy)
+                    raise
+                if stash_message:
+                    stash_pop_attempted = True
+                    run(["git", "stash", "pop"], cwd=comfy)
+            except Exception:
+                if not stash_pop_attempted:
+                    subprocess.run(["git", "cherry-pick", "--abort"], cwd=comfy, capture_output=True)
+                    if backup_branch:
+                        subprocess.run(
+                            ["git", "checkout", "--detach", backup_branch],
+                            cwd=comfy, capture_output=True,
+                        )
+                    if stash_message:
+                        subprocess.run(["git", "stash", "pop"], cwd=comfy, capture_output=True)
+                        log(f"Tracked edits remain preserved in the ComfyUI stash: {stash_message}")
+                raise
             return
         # not a repo: check if empty
         try:
@@ -134,13 +236,31 @@ def clone_comfy(base: Path, dry: bool = False) -> None:
             is_empty = False
         if is_empty:
             log("Empty ComfyUI/ dir — cloning into it.")
-            run(["git", "clone", COMFYUI_GIT_URL, "."], cwd=comfy, dry=dry)
+            run(
+                ["git", "clone", "--depth", "1", "--branch", tag, COMFYUI_GIT_URL, "."],
+                cwd=comfy,
+                dry=dry,
+            )
+            if not dry:
+                actual = subprocess.run(
+                    ["git", "rev-parse", "HEAD"], cwd=comfy, capture_output=True, text=True,
+                )
+                if actual.returncode != 0 or actual.stdout.strip() != revision:
+                    raise RuntimeError(
+                        f"ComfyUI tag {tag} did not resolve to the verified commit {revision}."
+                    )
             return
         raise RuntimeError(
             f"'{comfy}' exists and is not a git repo. Delete it or choose a different --path."
         )
     # folder not present: clone into subfolder
-    run(["git", "clone", COMFYUI_GIT_URL, str(comfy)], dry=dry)
+    run(["git", "clone", "--depth", "1", "--branch", tag, COMFYUI_GIT_URL, str(comfy)], dry=dry)
+    if not dry:
+        actual = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=comfy, capture_output=True, text=True,
+        )
+        if actual.returncode != 0 or actual.stdout.strip() != revision:
+            raise RuntimeError(f"ComfyUI tag {tag} did not resolve to the verified commit {revision}.")
 
 
 # ------------------------------ venv handling ---------------------------------

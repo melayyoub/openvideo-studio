@@ -91,6 +91,26 @@ $nodeManifest = Get-Content -LiteralPath $nodeManifestPath -Raw | ConvertFrom-Js
 if ($nodeManifest.schema_version -ne 1) {
   throw 'Unsupported node manifest schema version.'
 }
+
+$comfyRepository = 'https://github.com/Comfy-Org/ComfyUI.git'
+$comfyTags = @(& git ls-remote --tags --refs --sort=-version:refname $comfyRepository 'refs/tags/v*')
+if ($LASTEXITCODE -ne 0) {
+  throw 'Unable to query ComfyUI version tags from GitHub.'
+}
+$latestComfyTag = $null
+$latestComfyRevision = $null
+foreach ($tagLine in $comfyTags) {
+  if ([string] $tagLine -match '^([0-9a-f]{40})\s+refs/tags/(v\d+\.\d+\.\d+)$') {
+    $latestComfyRevision = $Matches[1]
+    $latestComfyTag = $Matches[2]
+    break
+  }
+}
+if (-not $latestComfyTag) {
+  throw 'No stable semantic-version ComfyUI tags were found upstream.'
+}
+$comfyTagRef = "refs/tags/$latestComfyTag"
+Write-Host ("[install.ps1] Latest stable ComfyUI tag: {0} ({1})" -f $latestComfyTag, $latestComfyRevision.Substring(0, 8)) -ForegroundColor Cyan
 if ([string]::IsNullOrWhiteSpace($ModelRepository)) {
   $ModelRepository = [string] $modelManifest.wan.repository
 }
@@ -301,9 +321,14 @@ if (-not (Test-Path -LiteralPath $mainPy)) {
   Invoke-Native -FilePath 'git' -ArgumentList @(
     'clone',
     '--depth', '1',
-    'https://github.com/Comfy-Org/ComfyUI.git',
+    '--branch', $latestComfyTag,
+    $comfyRepository,
     $comfyPath
   )
+  $clonedRevision = (& git -C $comfyPath rev-parse HEAD | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or $clonedRevision -ne $latestComfyRevision) {
+    throw "ComfyUI tag $latestComfyTag did not resolve to the queried commit $latestComfyRevision."
+  }
 }
 elseif (Test-Path -LiteralPath (Join-Path $comfyPath '.git')) {
   Write-Host '[install.ps1] Updating ComfyUI...' -ForegroundColor Cyan
@@ -320,6 +345,7 @@ elseif (Test-Path -LiteralPath (Join-Path $comfyPath '.git')) {
   }
 
   $autoStashMessage = $null
+  $stashPopAttempted = $false
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
   if ($trackedStatus.Count -gt 0) {
     $autoStashMessage = "custom-wan-installer-before-update-$stamp"
@@ -340,46 +366,25 @@ elseif (Test-Path -LiteralPath (Join-Path $comfyPath '.git')) {
     # historically provisioned some installations. Fetch and fast-forward to
     # the remote's default branch explicitly so both attached and detached
     # checkouts update deterministically.
-    Invoke-Native -FilePath 'git' -ArgumentList @('-C', $comfyPath, 'fetch', 'origin')
-
-    $remoteHead = @(
-      & git -C $comfyPath symbolic-ref --quiet --short refs/remotes/origin/HEAD
+    Invoke-Native -FilePath 'git' -ArgumentList @(
+      '-C', $comfyPath, 'fetch', 'origin', "$comfyTagRef`:$comfyTagRef"
     )
-    if ($LASTEXITCODE -ne 0 -or $remoteHead.Count -eq 0 -or [string]::IsNullOrWhiteSpace($remoteHead[0])) {
-      Invoke-Native -FilePath 'git' -ArgumentList @('-C', $comfyPath, 'remote', 'set-head', 'origin', '--auto')
-      $remoteHead = @(
-        & git -C $comfyPath symbolic-ref --quiet --short refs/remotes/origin/HEAD
-      )
-    }
-    if ($LASTEXITCODE -ne 0 -or $remoteHead.Count -eq 0 -or $remoteHead[0] -notmatch '^origin/.+') {
-      throw 'Unable to determine the ComfyUI origin default branch after fetching.'
+    $fetchedRevision = (& git -C $comfyPath rev-parse $comfyTagRef | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $fetchedRevision -ne $latestComfyRevision) {
+      throw "ComfyUI tag $latestComfyTag changed while fetching; refusing an unverified update."
     }
 
-    $targetRef = $remoteHead[0].Trim()
-    $currentBranch = (& git -C $comfyPath branch --show-current | Out-String).Trim()
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($currentBranch)) {
-      $upstream = @(
-        & git -C $comfyPath rev-parse --abbrev-ref --symbolic-full-name '@{upstream}'
-      )
-      if ($LASTEXITCODE -eq 0 -and $upstream.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($upstream[0])) {
-        $targetRef = $upstream[0].Trim()
-      }
-    }
-
-    $isDetached = [string]::IsNullOrWhiteSpace($currentBranch)
+    $targetRef = $latestComfyRevision
     & git -C $comfyPath merge-base --is-ancestor HEAD $targetRef
     $canFastForward = ($LASTEXITCODE -eq 0)
 
     if ($canFastForward) {
       Invoke-Native -FilePath 'git' -ArgumentList @('-C', $comfyPath, 'merge', '--ff-only', $targetRef)
     }
-    elseif ($isDetached) {
-      # Old installs may be detached at a release tag from a history that has
-      # since diverged from the remote default branch. Keep the original HEAD
-      # on a backup branch, move the working checkout to the new default tip,
-      # and replay self-contained custom-node commits (the in-tree Pixal3D
-      # installer is one such local addition). Core-history-only commits remain
-      # recoverable from the backup ref and are not replayed onto modern core.
+    else {
+      # Keep diverged local history on a backup branch, move the working
+      # checkout to the latest stable release, and replay self-contained
+      # custom-node commits. Core-only commits remain recoverable on the backup.
       $oldHead = (& git -C $comfyPath rev-parse HEAD | Out-String).Trim()
       if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($oldHead)) {
         throw 'Unable to record the current detached ComfyUI revision.'
@@ -420,14 +425,18 @@ elseif (Test-Path -LiteralPath (Join-Path $comfyPath '.git')) {
         Write-Host ("Reapplied {0} local custom-node commit(s) on the updated ComfyUI checkout." -f $customNodeCommits.Count) -ForegroundColor Cyan
       }
     }
-    else {
-      throw "The current ComfyUI branch '$currentBranch' cannot fast-forward to '$targetRef'. It was left unchanged."
+
+    if ($autoStashMessage) {
+      Write-Host '[install.ps1] Restoring tracked ComfyUI edits on the updated release...' -ForegroundColor Cyan
+      $stashPopAttempted = $true
+      Invoke-Native -FilePath 'git' -ArgumentList @('-C', $comfyPath, 'stash', 'pop')
+      $autoStashMessage = $null
     }
   }
   catch {
     # If updating itself fails, restore the just-created stash when possible so
     # the working installation is returned to its previous state.
-    if ($autoStashMessage) {
+    if ($autoStashMessage -and -not $stashPopAttempted) {
       Write-Warning 'ComfyUI update failed. Attempting to restore the preserved local changes...'
       & git -C $comfyPath stash pop
       if ($LASTEXITCODE -ne 0) {

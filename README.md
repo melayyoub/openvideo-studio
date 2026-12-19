@@ -24,6 +24,8 @@ A self-contained deep-detail reference page is also published from `site/` at
 ## Highlights
 
 - Windows PowerShell and Bash installation paths
+- Latest stable ComfyUI release tag discovered and verified at install/update
+  time, rather than a version fixed in the installer
 - CUDA 12.8, CUDA 12.1, CUDA 11.8, AMD DirectML (Windows), and CPU PyTorch
   backends, with install-time GPU detection and per-backend environments
   provisioned on demand at launch

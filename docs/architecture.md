@@ -53,6 +53,12 @@ sequenceDiagram
     User->>Local: start ComfyUI on loopback by default
 ```
 
+Both installers query ComfyUI's stable `vMAJOR.MINOR.PATCH` tags at setup time,
+select the highest version, fetch that tag, and verify its commit before
+updating or cloning. Each installation therefore records a release tag rather
+than following an unpinned development branch. Curated custom nodes remain
+pinned separately in `config/nodes.json` to protect workflow compatibility.
+
 The Windows path performs a virtual-environment lock preflight before its
 destructive recreation step. Its default is to fail and report scoped blockers;
 process termination requires explicit selection. Deletion is constrained by
