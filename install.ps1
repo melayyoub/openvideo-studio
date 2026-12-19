@@ -606,6 +606,8 @@ $corePackages = @(
   'protobuf>=4.25,<5',
   'onnx',
   'huggingface_hub>=1.32,<2',
+  'filelock>=3.4,<4',
+  'rich>=12.1,<14',
   'regex',
   'librosa',
   'ffmpeg-python',

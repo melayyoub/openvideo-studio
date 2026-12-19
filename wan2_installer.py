@@ -827,6 +827,8 @@ def main() -> None:
                     "pip",
                     "install",
                     "huggingface_hub>=1.32,<2",
+                    "filelock>=3.4,<4",
+                    "rich>=12.1,<14",
                     "protobuf>=4.25.1,<5",
                 ],
                 dry=dry,
