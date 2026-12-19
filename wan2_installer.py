@@ -114,16 +114,32 @@ def comfy_root(base: Path) -> Path:
 
 def parse_comfyui_tags(output: str) -> tuple[str, str]:
     """Return the newest stable semantic-version tag and its commit hash."""
+    tags: list[str] = []
+    objects: dict[str, str] = {}
+    commits: dict[str, str] = {}
     for line in output.splitlines():
-        match = re.fullmatch(r"([0-9a-f]{40})\s+refs/tags/(v\d+\.\d+\.\d+)", line.strip())
-        if match and COMFYUI_TAG_PATTERN.fullmatch(match.group(2)):
-            return match.group(2), match.group(1)
+        match = re.fullmatch(
+            r"([0-9a-f]{40})\s+refs/tags/(v\d+\.\d+\.\d+)(\^\{\})?",
+            line.strip(),
+        )
+        if not match:
+            continue
+        tag = match.group(2)
+        if tag not in objects and tag not in commits:
+            tags.append(tag)
+        if match.group(3):
+            commits[tag] = match.group(1)
+        else:
+            objects[tag] = match.group(1)
+    for tag in tags:
+        if COMFYUI_TAG_PATTERN.fullmatch(tag):
+            return tag, commits[tag] if tag in commits else objects[tag]
     raise RuntimeError("No stable ComfyUI version tags were found upstream.")
 
 
 def latest_comfyui_tag(dry: bool = False) -> tuple[str, str]:
     command = [
-        "git", "ls-remote", "--tags", "--refs", "--sort=-version:refname",
+        "git", "ls-remote", "--tags", "--sort=-version:refname",
         COMFYUI_GIT_URL, "refs/tags/v*",
     ]
     if dry:

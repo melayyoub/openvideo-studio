@@ -5,6 +5,10 @@ environment, installs the selected PyTorch build, installs the curated
 custom-node stack from `config/nodes.json` at pinned commits (omit with
 `-SkipNodes`), and downloads the selected Wan model set.
 
+Each run discovers the newest stable ComfyUI `vMAJOR.MINOR.PATCH` tag and
+verifies its commit before cloning or updating. Local custom-node commits are
+replayed onto the new tag; tracked local edits are restored after the update.
+
 ## Normal installation
 
 Run the installer from an external PowerShell terminal so an editor is less

@@ -5,6 +5,11 @@ delegates to the cross-platform Python installer. The `directml` backend for
 AMD GPUs is Windows-only (`install.ps1`); on Linux, AMD requires a ROCm build
 of PyTorch, which this installer does not currently automate.
 
+At each setup or update, the Python installer queries stable ComfyUI
+`vMAJOR.MINOR.PATCH` tags, selects the highest version, and verifies the fetched
+commit. It preserves tracked edits and saves diverged local history before
+moving to the new tag.
+
 The curated custom-node stack from `config/nodes.json` (LTX-Video,
 VideoHelperSuite, KJNodes at pinned commits) installs by default; pass
 `SKIP_NODES=true` or `--skip-nodes=true` to omit it.

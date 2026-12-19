@@ -284,8 +284,9 @@ footer .copyright { color: var(--text); font-weight: 650; }
       builds a dedicated Python virtual environment, installs the PyTorch build
       that matches your GPU (or CPU), installs the curated custom-node stack
       (LTX-Video, VideoHelperSuite, KJNodes, TRELLIS2, and audio separation)
-      at pinned commits, optionally adds ComfyUI&nbsp;Manager, and downloads
-      checksum-verified Wan/LTX model files from the versioned manifest.
+      at pinned commits, selects and verifies the newest stable ComfyUI tag,
+      optionally adds ComfyUI&nbsp;Manager, and downloads checksum-verified
+      Wan/LTX model files from the versioned manifest.
     </p>
     <div class="grid">
       <div class="card"><h3>Local by default</h3><p>The launcher binds to 127.0.0.1. Nothing leaves your machine unless you explicitly bind to all interfaces.</p></div>

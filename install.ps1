@@ -93,16 +93,39 @@ if ($nodeManifest.schema_version -ne 1) {
 }
 
 $comfyRepository = 'https://github.com/Comfy-Org/ComfyUI.git'
-$comfyTags = @(& git ls-remote --tags --refs --sort=-version:refname $comfyRepository 'refs/tags/v*')
+$comfyTags = @(& git ls-remote --tags --sort=-version:refname $comfyRepository 'refs/tags/v*')
 if ($LASTEXITCODE -ne 0) {
   throw 'Unable to query ComfyUI version tags from GitHub.'
 }
 $latestComfyTag = $null
 $latestComfyRevision = $null
+$comfyTagObjects = @{}
+$comfyTagCommits = @{}
+$comfyTagOrder = [System.Collections.Generic.List[string]]::new()
 foreach ($tagLine in $comfyTags) {
-  if ([string] $tagLine -match '^([0-9a-f]{40})\s+refs/tags/(v\d+\.\d+\.\d+)$') {
-    $latestComfyRevision = $Matches[1]
-    $latestComfyTag = $Matches[2]
+  if ([string] $tagLine -match '^([0-9a-f]{40})\s+refs/tags/(v\d+\.\d+\.\d+)(\^\{\})?$') {
+    $tagHash = $Matches[1]
+    $tagName = $Matches[2]
+    if (-not $comfyTagObjects.ContainsKey($tagName) -and -not $comfyTagCommits.ContainsKey($tagName)) {
+      $comfyTagOrder.Add($tagName)
+    }
+    if ($Matches[3]) {
+      $comfyTagCommits[$tagName] = $tagHash
+    }
+    else {
+      $comfyTagObjects[$tagName] = $tagHash
+    }
+  }
+}
+foreach ($tagName in $comfyTagOrder) {
+  if ($tagName -match '^v\d+\.\d+\.\d+$') {
+    $latestComfyTag = $tagName
+    if ($comfyTagCommits.ContainsKey($tagName)) {
+      $latestComfyRevision = $comfyTagCommits[$tagName]
+    }
+    else {
+      $latestComfyRevision = $comfyTagObjects[$tagName]
+    }
     break
   }
 }
@@ -361,11 +384,8 @@ elseif (Test-Path -LiteralPath (Join-Path $comfyPath '.git')) {
   }
 
   try {
-    # `git pull` without an explicit upstream fails when ComfyUI is checked out
-    # at a release tag (detached HEAD), which is how this installer has
-    # historically provisioned some installations. Fetch and fast-forward to
-    # the remote's default branch explicitly so both attached and detached
-    # checkouts update deterministically.
+    # Resolve and fetch the selected stable tag explicitly so both attached
+    # and detached checkouts update to the same verified upstream revision.
     Invoke-Native -FilePath 'git' -ArgumentList @(
       '-C', $comfyPath, 'fetch', 'origin', "$comfyTagRef`:$comfyTagRef"
     )
