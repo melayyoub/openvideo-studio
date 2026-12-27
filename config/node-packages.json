@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "interchangeable": [
+    ["opencv-python", "opencv-python-headless", "opencv-contrib-python", "opencv-contrib-python-headless"],
+    ["onnxruntime", "onnxruntime-gpu", "onnxruntime-directml", "onnxruntime-windowsml"],
+    ["segment-anything", "segment-anything-py"],
+    ["tensorboard", "tb-nightly"]
+  ],
+  "undeclared": {
+    "all": ["lpips", "piexif", "pybind11", "pymeshlab", "resampy", "s3tokenizer", "segment-anything", "skia-python", "torchcrepe", "treetable", "vector-quantize-pytorch"],
+    "cuda": [],
+    "rocm": ["submitit", "dora-search"]
+  },
+  "hold": {
+    "all": [],
+    "cuda": ["numpy<2"],
+    "rocm": ["kornia==0.8.2"]
+  },
+  "install_without_dependencies": ["rembg", "pymatting"],
+  "skip": {
+    "all": ["cached-path", "descript-audio-codec", "flake8", "mypy", "xformers"],
+    "cuda": [],
+    "rocm": ["bitsandbytes", "cumesh", "diso", "flash-attn", "flex-gemm", "kaolin", "natten", "nvdiffrast", "o-voxel", "qwen3-tts-triton", "triton", "triton-windows"]
+  }
+}

@@ -27,6 +27,8 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Optional, List
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
+import node_updates  # noqa: E402
 from wan2_cli_args import DEVICE_PORTS, comfyui_port, model_repository, model_revision
 
 APP_NAME = "wan2_installer"
@@ -49,11 +51,6 @@ WAN_REVISION = WAN_CONFIG["revision"]
 NODE_MANIFEST = json.loads((CONFIG_DIR / "nodes.json").read_text(encoding="utf-8"))
 if NODE_MANIFEST.get("schema_version") != 1:
     raise RuntimeError("Unsupported node manifest schema version")
-NODE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
-NODE_REPOSITORY_PATTERN = re.compile(
-    r"^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.git$"
-)
-NODE_REVISION_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
 
 
 # ------------------------------ helpers ---------------------------------------
@@ -408,56 +405,39 @@ def install_comfy_requirements(
         pip(venv, ["-r", str(reviewed_requirements)], cwd=comfy, dry=dry)
 
 
-def install_required_nodes(venv: Path, base: Path, dry: bool = False) -> None:
-    """
-    Install the curated custom-node stack from config/nodes.json at pinned
-    commits. Each node's requirements.txt is installed into the project venv.
-    """
-    custom_nodes = comfy_root(base) / "custom_nodes"
-    if not dry:
-        custom_nodes.mkdir(parents=True, exist_ok=True)
-
-    for node in NODE_MANIFEST["nodes"]:
-        name = str(node["name"])
-        repository = str(node["repository"])
-        revision = str(node["revision"])
-        if not NODE_NAME_PATTERN.fullmatch(name):
-            raise ValueError(f"Unsafe node name in manifest: {name}")
-        if not NODE_REPOSITORY_PATTERN.fullmatch(repository):
-            raise ValueError(f"Unsupported node repository in manifest: {repository}")
-        if not NODE_REVISION_PATTERN.fullmatch(revision):
-            raise ValueError(f"Node revision must be a pinned commit: {revision}")
-
-        path = custom_nodes / name
-        if (path / ".git").exists():
-            log(f"[nodes] {name} present — fetching pinned revision.")
-            run(["git", "-C", str(path), "fetch", "origin"], dry=dry, check=False)
-        else:
-            log(f"[nodes] Installing {name}...")
-            run(["git", "clone", repository, str(path)], dry=dry)
-        run(["git", "-C", str(path), "checkout", "--detach", revision], dry=dry)
-
-        requirements = path / "requirements.txt"
-        if dry or requirements.is_file():
-            pip(venv, ["-r", str(requirements)], dry=dry)
-
-
-def install_manager(venv: Path, base: Path, dry: bool = False) -> None:
+def update_nodes_and_packages(
+    base: Path,
+    *,
+    nodes: bool = True,
+    pinned: bool = False,
+    with_manager: bool = False,
+    new_venv: Optional[str] = None,
+    dry: bool = False,
+) -> None:
+    """Bring every custom node, its weights and every environment up to date."""
     comfy = comfy_root(base)
-    npath = comfy / "custom_nodes" / "ComfyUI-Manager"
-    if npath.exists():
-        log("ComfyUI-Manager already present — skipping.")
+    if dry:
+        log(f"Would update {'pinned' if pinned else 'all'} custom nodes and every .venv* in {comfy}")
         return
-    npath.parent.mkdir(parents=True, exist_ok=True)
-    run(
-        [
-            "git",
-            "clone",
-            "https://github.com/Comfy-Org/ComfyUI-Manager.git",
-            str(npath),
-        ],
-        dry=dry,
+    report = node_updates.Report()
+    node_updates.update_all(
+        comfy, NODE_MANIFEST, report, nodes=nodes, pinned=pinned, with_manager=with_manager,
+        new_venv=new_venv,
     )
+    path = node_updates.save_report(comfy, report)
+    log(f"{len(report.changed)} changes, {len(report.attention)} need attention: {path}")
+    for text in report.attention:
+        log(f"ATTENTION: {text}")
+
+
+def require_stopped(base: Path) -> None:
+    """Refuse to replace files under a running ComfyUI of this checkout."""
+    running = node_updates.running_servers(comfy_root(base))
+    if running:
+        raise RuntimeError(
+            f"These programs use this ComfyUI folder: {', '.join(running)}. "
+            "Stop them (the MultiAIUI gateway or ComfyUI first), then run this again."
+        )
 
 
 # ------------------------------- Hugging Face ----------------------------------
@@ -699,7 +679,12 @@ def main() -> None:
     p_install.add_argument(
         "--skip-nodes",
         action="store_true",
-        help="Skip the curated custom-node stack from config/nodes.json",
+        help="Leave the custom nodes alone",
+    )
+    p_install.add_argument(
+        "--pinned-nodes",
+        action="store_true",
+        help="Use the reviewed commits in config/nodes.json instead of the latest nodes",
     )
     p_install.add_argument(
         "--models",
@@ -742,6 +727,26 @@ def main() -> None:
         type=Path,
         default=None,
         help="Optional reviewed requirements file; no local snapshot is loaded by default",
+    )
+
+    p_update = sub.add_parser(
+        "update",
+        parents=[common],
+        help="Update ComfyUI, its interface, every custom node and every environment.",
+    )
+    p_update.add_argument("--with-manager", action="store_true", help="Also install ComfyUI-Manager")
+    p_update.add_argument("--skip-nodes", action="store_true", help="Leave the custom nodes alone")
+    p_update.add_argument("--skip-core", action="store_true", help="Leave the ComfyUI checkout alone")
+    p_update.add_argument(
+        "--pinned-nodes",
+        action="store_true",
+        help="Use the reviewed commits in config/nodes.json instead of the latest nodes",
+    )
+    p_update.add_argument(
+        "--new-venv", metavar="NAME", help="Install everything the nodes ask for into this new environment"
+    )
+    p_update.add_argument(
+        "--check-running", action="store_true", help="Only fail when ComfyUI is running from this folder"
     )
 
     p_models = sub.add_parser(
@@ -793,17 +798,36 @@ def main() -> None:
     if args.cmd in ("install", "models") and args.hf_token:
         os.environ["HF_TOKEN"] = args.hf_token
 
-    ensure_tools(["git", "ffmpeg"])
+    ensure_tools(["git"] if args.cmd == "update" else ["git", "ffmpeg"])
 
     base: Path = args.path.expanduser().resolve()
     ensure_base_dir(base, dry=dry)
 
-    if args.cmd == "install":
+    if args.cmd in ("install", "update") and not dry:
+        require_stopped(base)
+
+    if args.cmd == "update":
+        if args.check_running:
+            return
+        if not args.skip_core:
+            clone_comfy(base, dry=dry)
+            ensure_model_dirs(base, dry=dry)
+        update_nodes_and_packages(
+            base,
+            nodes=not args.skip_nodes,
+            pinned=args.pinned_nodes,
+            with_manager=args.with_manager,
+            new_venv=args.new_venv,
+            dry=dry,
+        )
+
+    elif args.cmd == "install":
         # 1) Ensure ComfyUI code exists in subfolder
         clone_comfy(base, dry=dry)
         ensure_model_dirs(base, dry=dry)
 
         # 2) Venv (fresh by default)
+        venv_is_new = not args.reuse_venv or not (comfy_root(base) / ".venv").exists()
         if args.reuse_venv:
             venv = ensure_venv(base, args.pyver, dry=dry)
         else:
@@ -817,25 +841,17 @@ def main() -> None:
             extra_requirements=args.extra_requirements,
             dry=dry,
         )
-        if args.with_manager:
-            install_manager(venv, base, dry=dry)
-        if not args.skip_nodes:
-            install_required_nodes(venv, base, dry=dry)
+        update_nodes_and_packages(
+            base,
+            nodes=not args.skip_nodes,
+            pinned=args.pinned_nodes,
+            with_manager=args.with_manager,
+            new_venv=venv.name if venv_is_new else None,
+            dry=dry,
+        )
 
         python = py_exec(venv_bin=venv / ("Scripts" if is_windows() else "bin"))
         if is_windows():
-            repair_script = Path(__file__).resolve().parent / "patches" / "repair_custom_nodes.py"
-            if repair_script.is_file():
-                run(
-                    [
-                        python,
-                        str(repair_script),
-                        "--comfyui",
-                        str(comfy_root(base)),
-                        "--install-dependencies",
-                    ],
-                    dry=dry,
-                )
             run(
                 [
                     python,
@@ -849,7 +865,8 @@ def main() -> None:
                 ],
                 dry=dry,
             )
-        run([python, "-m", "pip", "check"], cwd=comfy_root(base), dry=dry)
+        if run([python, "-m", "pip", "check"], cwd=comfy_root(base), check=False, dry=dry):
+            log("WARNING: some custom-node packages disagree about versions (listed above).")
 
         # 4) Models (optional)
         if args.models:

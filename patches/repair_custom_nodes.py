@@ -10,6 +10,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sam2_transformers5 import repair_sam2  # noqa: E402
+
 
 def replace_once(path: Path, old: str, new: str) -> bool:
     if not path.is_file():
@@ -782,6 +785,7 @@ def main() -> None:
             check=True,
         )
     repair_optional_nodes(comfyui)
+    repair_sam2(comfyui)
     if args.install_dependencies:
         install_missing_optional_dependencies(comfyui)
         repair_pixal3d_dependencies(comfyui)

@@ -2,6 +2,22 @@
 
 Newest first. Update after every significant step.
 
+## 2026-12-25 — Every install and `npm run update` take the latest ComfyUI and nodes
+
+Done
+- New `scripts/node_updates.py`, used by `install.ps1`, `install.sh`, `wan2_installer.py install` and the new `wan2_installer.py update` (`npm run update`). Order: ComfyUI, all custom nodes (Git and registry), node weights, then every `.venv*` that has PyTorch. Rules are in README "Updating", `config/node-packages.json` and `config/node-assets.json`.
+- `config/nodes.json`: added ComfyUI-SAM2. `revision` is now the last reviewed commit, used only with `-PinnedNodes`.
+- `patches/sam2_transformers5.py`: SAM2's text encoder works with transformers 4 and 5. Applied. SAM2 passed live on both workers (AMD 8189, NVIDIA 8190).
+- `scripts/clean-project.ps1` keeps the weights listed in `config/node-assets.json`; it still deletes other model files older than 30 days.
+- ComfyUI-Impact-Pack: `.git` was damaged, rebuilt at the same commit (429d0159). The old one is in `ComfyUI/user/custom-wan-replaced/`.
+- Rehearsed on copies: 15 outdated nodes update without clashes; a second run changes nothing.
+- `scripts/Installer.Venv.psm1`: on Windows PowerShell 5.1 a harmless taskkill message no longer aborts the install (2026-12-27).
+
+Next
+- The real update has not run: it needs the gateway and apexKids' TTS worker (it runs from `.venv`) stopped. Then `npm run update`, `npm run wstart`, and check that all nodes import on both workers.
+- `.venv-rocm` still has kornia 0.9.2 (LTXVideo needs 0.8.2) and older interface packages; the update fixes both.
+- `npm run check` stops at Ruff because of older errors in `reallexi_handoff/` and `Reallexi_Music_Video_Studio_Installer/`.
+
 ## 2026-12-16 — ComfyUI ports moved off the gateway's 8188
 
 Done

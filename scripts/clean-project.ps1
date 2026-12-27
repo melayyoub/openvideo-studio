@@ -104,6 +104,13 @@ foreach ($cacheDirectory in $cacheDirectories) {
 # Keep model and download-cache files touched in the last 30 days. Model roots
 # include ComfyUI model folders, the project Hugging Face cache, and local
 # custom-node caches. Only files are removed; folder structure is retained.
+# Weights that custom nodes need on disk are kept: the workers run offline and
+# cannot download them again.
+$keptModelFiles = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$nodeAssets = Get-Content -Raw -LiteralPath (Join-Path $repositoryRoot 'config\node-assets.json') | ConvertFrom-Json
+foreach ($asset in $nodeAssets.assets) {
+  [void] $keptModelFiles.Add([IO.Path]::GetFullPath((Join-Path $comfyModelsRoot $asset.path)))
+}
 foreach ($modelDirectory in $modelDirectories) {
   $modelScan = [Collections.Generic.Stack[string]]::new()
   $modelScan.Push($modelDirectory)
@@ -114,7 +121,7 @@ foreach ($modelDirectory in $modelDirectories) {
     foreach ($filePath in $filesInDirectory) {
       try { $isOldModelFile = [IO.File]::GetLastWriteTime($filePath) -lt $modelCutoff }
       catch { continue }
-      if ($isOldModelFile) {
+      if ($isOldModelFile -and -not $keptModelFiles.Contains($filePath)) {
         Remove-ProjectPath -Path $filePath -Category model -PreviewOnly:$WhatIfPreference
       }
     }

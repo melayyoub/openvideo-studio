@@ -1,13 +1,18 @@
 # Windows installer operations
 
 `install.ps1` installs or updates ComfyUI, creates its Python virtual
-environment, installs the selected PyTorch build, installs the curated
-custom-node stack from `config/nodes.json` at pinned commits (omit with
-`-SkipNodes`), and downloads the selected Wan model set.
+environment, installs the selected PyTorch build, updates every custom node and
+environment to the latest version (`-SkipNodes` leaves the nodes alone,
+`-PinnedNodes` uses the reviewed commits in `config/nodes.json`), and downloads the selected Wan model set.
 
 Each run discovers the newest stable ComfyUI `vMAJOR.MINOR.PATCH` tag and
 verifies its commit before cloning or updating. Local custom-node commits are
 replayed onto the new tag; tracked local edits are restored after the update.
+
+Stop ComfyUI or the MultiAIUI gateway first: `.venv` and `.venv-rocm` share one
+ComfyUI folder, so the installer refuses to run while a program uses it. To
+update without rebuilding `.venv`, run `npm run update`; see
+[Updating](../README.md#updating).
 
 ## Normal installation
 

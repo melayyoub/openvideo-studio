@@ -30,10 +30,11 @@ A self-contained deep-detail reference page is also published from `site/` at
   backends, with install-time GPU detection and per-backend environments
   provisioned on demand at launch
 - Wan 2.2 5B, 14B text-to-video, and 14B image-to-video model selections
-- Curated required custom nodes (LTX-Video, VideoHelperSuite, KJNodes)
-  installed from pinned commits in `config/nodes.json`
-- Audio stem separation and editing nodes, plus TRELLIS.2, installed from the
-  same pinned custom-node manifest
+- Every install also brings all custom nodes, the ComfyUI interface packages and
+  every environment (`.venv`, `.venv-rocm`) up to date; `npm run update` does
+  only that
+- Curated required custom nodes from `config/nodes.json` (LTX-Video,
+  VideoHelperSuite, KJNodes, TRELLIS.2, audio separation, SAM 2)
 - Optional ComfyUI Manager integration
 - Model downloads selected by `-Models` / `--models`, pinned and SHA-256
   checked from `config/models.json`; ComfyUI Manager remains available for
@@ -263,7 +264,7 @@ Re-clone the node from its upstream to fix both. ComfyUI imports every
 directory under `custom_nodes` whatever its name, so move the old copy out of
 that folder rather than renaming it in place.
 
-The pinned node manifest installs the project's supported custom-node set on
+The node manifest installs the project's supported custom-node set on
 both Windows and Unix. Use ComfyUI-Manager for additional nodes and ad hoc model
 downloads; use the project model selections (`5b`, `14b`, `i2v`, `ltx`, `ltx2`,
 or `all`) when you want repeatable, checksum-verified project model installs.
@@ -339,7 +340,8 @@ binary `.lnk` can retain machine-specific paths and browser state:
 | `-Cuda` | `cu128`, `cu121`, `cu118`, `directml`, `cpu` | `cu128` | PyTorch backend (`directml` = AMD/Intel GPUs on Windows) |
 | `-Models` | `5b`, `14b`, `i2v`, `ltx`, `ltx2`, `all` | `5b` | Model set |
 | `-WithManager` | switch | off | Install/update ComfyUI Manager |
-| `-SkipNodes` | switch | off | Skip the curated custom-node stack |
+| `-SkipNodes` | switch | off | Leave the custom nodes alone |
+| `-PinnedNodes` | switch | off | Use the reviewed commits in `config/nodes.json` instead of the latest nodes |
 | `-Start` | switch | off | Start after successful installation |
 | `-Port` | `1`–`65535` except `8188` | `8190` | ComfyUI port (8188 is the MultiAIUI gateway's) |
 | `-ListenAll` | switch | off | Bind to `0.0.0.0` |
@@ -352,7 +354,8 @@ binary `.lnk` can retain machine-specific paths and browser state:
 ### Bash
 
 The Bash installer accepts matching environment variables and `--name=value`
-arguments for CUDA, models, Manager, node-stack skipping (`SKIP_NODES`), start,
+arguments for CUDA, models, Manager, node-stack skipping (`SKIP_NODES`),
+reviewed node commits (`PINNED_NODES`), start,
 port, network binding, venv reuse, dry run, path, and optional reviewed
 requirements. Model source overrides use `CUSTOM_WAN_MODEL_REPOSITORY` and
 `CUSTOM_WAN_MODEL_REVISION`.
@@ -395,13 +398,36 @@ Both installers install the curated video node stack from
 | `ComfyUI-KJNodes` | Utility nodes required by Wan and LTX workflows |
 | `ComfyUI-TRELLIS2` | TRELLIS.2 image-to-3D nodes, including `LoadTrellis2Models` |
 | `audio-separation-nodes-comfyui` | Hybrid Demucs stem separation, audio editing, tempo, and audio/video nodes |
+| `ComfyUI-SAM2` | SAM 2 segmentation from a text prompt, on NVIDIA and AMD GPUs |
 
-Each node is cloned from its upstream GitHub repository and checked out at the
-pinned commit recorded in the manifest; its `requirements.txt` is installed
-into the project virtual environment. Update the pins through a reviewed pull
-request, the same way model revisions are updated. Pair the LTX nodes with the
+Nodes are installed at their latest upstream version. With `-PinnedNodes` /
+`--pinned-nodes=true` the curated nodes use the reviewed commits recorded in the
+manifest instead, and other nodes are left alone. Pair the LTX nodes with the
 `ltx` (or `all`) model selection to download the pinned LTX-Video checkpoint
 and text encoder.
+
+## Updating
+
+```powershell
+npm run update
+```
+
+Stop ComfyUI (or the MultiAIUI gateway) first; the update refuses to run while a
+program uses the ComfyUI folder. It updates, in this order:
+
+1. ComfyUI to its latest stable release. Local edits and commits are kept.
+2. Every node in `custom_nodes`, whether cloned with Git or installed from the
+   Comfy registry. Missing files are restored.
+3. The weights in [`config/node-assets.json`](config/node-assets.json), checked
+   by SHA-256.
+4. Every environment (`.venv`, `.venv-rocm`): the interface, templates and other
+   packages ComfyUI pins, damaged packages, and packages that a node newly needs.
+
+A node with local edits that clash with its new version stays on the old one. A
+node's requirements never move a package that is already installed. Rules for
+packages are in [`config/node-packages.json`](config/node-packages.json). What
+changed, and anything that needs attention, is listed in
+`ComfyUI/user/custom-wan-update.log`.
 
 ## Workflow examples
 
@@ -421,7 +447,9 @@ openvideo-studio/
 ├── ovs.py                      # OpenVideo Studio alias for the launcher
 ├── wan2_installer.py           # Cross-platform installer implementation
 ├── config/models.json          # Versioned model source and artifact mapping
-├── config/nodes.json           # Curated custom-node stack at pinned commits
+├── config/nodes.json           # Curated custom-node stack and reviewed commits
+├── config/node-assets.json     # Weights that nodes need on disk
+├── config/node-packages.json   # Package rules for node requirements
 ├── scripts/Installer.Venv.psm1 # Scoped Windows lock/removal controls
 ├── scripts/sanitize_workflows.py # Portable workflow privacy gate
 ├── scripts/                    # Optional maintenance and repair utilities

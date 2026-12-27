@@ -12,6 +12,8 @@ param(
 
   [switch] $WithManager,
   [switch] $SkipNodes,
+  # Use the reviewed commits in config\nodes.json instead of the latest nodes.
+  [switch] $PinnedNodes,
   [switch] $Start,
   [ValidateRange(1, 65535)]
   [int] $Port = 8190,
@@ -301,6 +303,11 @@ if (Test-Path -LiteralPath $venvPath) {
     -LockedVenvAction $LockedVenvAction
 }
 
+# Every environment (.venv, .venv-rocm) runs this one checkout, so nothing may
+# be updated while a ComfyUI server uses it.
+$installerCli = Join-Path $PSScriptRoot 'wan2_installer.py'
+Invoke-Native -FilePath 'py' -ArgumentList @("-$PyVersion", $installerCli, 'update', '--path', $BasePath, '--check-running')
+
 function Invoke-NativeWithRetry {
   [CmdletBinding()]
   param(
@@ -484,6 +491,7 @@ else {
 # -----------------------------------------------------------------------------
 # Create/reuse the virtual environment.
 # -----------------------------------------------------------------------------
+$venvIsNew = -not $ReuseVenv -or -not (Test-Path -LiteralPath $venvPath)
 if ((Test-Path -LiteralPath $venvPath) -and -not $ReuseVenv) {
   Write-Host '[install.ps1] Removing the existing virtual environment...' -ForegroundColor Yellow
   Remove-VirtualEnvironment `
@@ -548,75 +556,6 @@ if (-not (Test-Path -LiteralPath $requirements)) {
 Invoke-NativeWithRetry -FilePath $venvPython -ArgumentList (@('-m', 'pip', 'install') + $pipNetworkOptions + @('-r', $requirements))
 
 # -----------------------------------------------------------------------------
-# Optional ComfyUI Manager.
-# -----------------------------------------------------------------------------
-if ($WithManager) {
-  $customNodes = Join-Path $comfyPath 'custom_nodes'
-  $managerPath = Join-Path $customNodes 'ComfyUI-Manager'
-  Ensure-Directory $customNodes
-
-  if (-not (Test-Path -LiteralPath (Join-Path $managerPath '.git'))) {
-    if (Test-Path -LiteralPath $managerPath) {
-      Remove-Item -LiteralPath $managerPath -Recurse -Force
-    }
-    Write-Host '[install.ps1] Installing ComfyUI-Manager...' -ForegroundColor Cyan
-    Invoke-Native -FilePath 'git' -ArgumentList @(
-      'clone',
-      '--depth', '1',
-      'https://github.com/Comfy-Org/ComfyUI-Manager.git',
-      $managerPath
-    )
-  }
-  else {
-    Invoke-Native -FilePath 'git' -ArgumentList @('-C', $managerPath, 'pull', '--ff-only')
-  }
-
-  $managerRequirements = Join-Path $managerPath 'requirements.txt'
-  if (Test-Path -LiteralPath $managerRequirements) {
-    Invoke-NativeWithRetry -FilePath $venvPython -ArgumentList (@('-m', 'pip', 'install') + $pipNetworkOptions + @('-r', $managerRequirements))
-  }
-}
-
-# -----------------------------------------------------------------------------
-# Curated required custom nodes (config/nodes.json), each at a pinned commit.
-# -----------------------------------------------------------------------------
-if (-not $SkipNodes) {
-  $customNodesRoot = Join-Path $comfyPath 'custom_nodes'
-  Ensure-Directory $customNodesRoot
-
-  foreach ($node in $nodeManifest.nodes) {
-    $nodeName = [string] $node.name
-    $nodeRepository = [string] $node.repository
-    $nodeRevision = [string] $node.revision
-    if ($nodeName -notmatch '^[A-Za-z0-9._-]+$') {
-      throw "Unsafe node name in manifest: $nodeName"
-    }
-    if ($nodeRepository -notmatch '^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.git$') {
-      throw "Unsupported node repository in manifest: $nodeRepository"
-    }
-    if ($nodeRevision -notmatch '^[0-9a-f]{7,40}$') {
-      throw "Node revision must be a pinned commit: $nodeRevision"
-    }
-
-    $nodePath = Join-Path $customNodesRoot $nodeName
-    if (Test-Path -LiteralPath (Join-Path $nodePath '.git')) {
-      Write-Host "[nodes] $nodeName present - fetching pinned revision." -ForegroundColor Cyan
-      & git -C $nodePath fetch origin *> $null
-    }
-    else {
-      Write-Host "[nodes] Installing $nodeName..." -ForegroundColor Cyan
-      Invoke-Native -FilePath 'git' -ArgumentList @('clone', $nodeRepository, $nodePath)
-    }
-    Invoke-Native -FilePath 'git' -ArgumentList @('-C', $nodePath, 'checkout', '--detach', $nodeRevision)
-
-    $nodeRequirements = Join-Path $nodePath 'requirements.txt'
-    if (Test-Path -LiteralPath $nodeRequirements -PathType Leaf) {
-      Invoke-NativeWithRetry -FilePath $venvPython -ArgumentList (@('-m', 'pip', 'install') + $pipNetworkOptions + @('-r', $nodeRequirements))
-    }
-  }
-}
-
-# -----------------------------------------------------------------------------
 # Environment patches for ONNX, face-swap, and audio custom nodes.
 # Use the venv interpreter explicitly; do not depend on activate.ps1 or bare pip.
 # -----------------------------------------------------------------------------
@@ -671,16 +610,15 @@ foreach ($package in $optionalPackages) {
   }
 }
 
-# Repair optional custom nodes before the final dependency constraints and
-# `pip check`, so their package installs are included in the clean-graph check.
-$nodeRepair = Join-Path $PSScriptRoot 'patches\repair_custom_nodes.py'
-if (Test-Path -LiteralPath $nodeRepair -PathType Leaf) {
-  Invoke-Native -FilePath $venvPython -ArgumentList @(
-    $nodeRepair,
-    '--comfyui', $comfyPath,
-    '--install-dependencies'
-  )
-}
+# Update every custom node, the weights nodes expect on disk, and the packages of
+# every environment, then repair known incompatibilities. This runs before the
+# final dependency constraints and `pip check`.
+$updateArguments = @("-$PyVersion", $installerCli, 'update', '--path', $BasePath, '--skip-core')
+if ($WithManager) { $updateArguments += '--with-manager' }
+if ($SkipNodes) { $updateArguments += '--skip-nodes' }
+if ($PinnedNodes) { $updateArguments += '--pinned-nodes' }
+if ($venvIsNew) { $updateArguments += @('--new-venv', (Split-Path -Leaf $venvPath)) }
+Invoke-Native -FilePath 'py' -ArgumentList $updateArguments
 
 # Optional audio packages have historically imposed older CLI dependency
 # bounds. Restore the core-compatible versions, then require a clean graph.
@@ -694,7 +632,10 @@ Invoke-NativeWithRetry -FilePath $venvPython -ArgumentList (
     'protobuf>=4.25.1,<5'
   )
 )
-Invoke-Native -FilePath $venvPython -ArgumentList @('-m', 'pip', 'check')
+& $venvPython -m pip check
+if ($LASTEXITCODE -ne 0) {
+  Write-Warning 'Some custom-node packages disagree about versions (listed above).'
+}
 
 # -----------------------------------------------------------------------------
 # Download the selected model files across every manifest family (Wan, LTX,

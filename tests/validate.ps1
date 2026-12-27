@@ -129,6 +129,16 @@ if ($audioSeparationNode.repository -ne 'https://github.com/christian-byrne/audi
 }
 Write-Output 'PASS: parsed the versioned node manifest with pinned commits'
 
+$assetManifest = Get-Content -Raw -LiteralPath (Join-Path $repositoryRoot 'config\node-assets.json') | ConvertFrom-Json
+foreach ($asset in $assetManifest.assets) {
+  if ([string] $asset.sha256 -notmatch '^[0-9a-f]{64}$' -or [string] $asset.url -notmatch '^https://' -or
+      [string] $asset.path -match '\.\.|^[/\\]|:') {
+    throw "Node asset entry is invalid: $($asset.path)"
+  }
+}
+Get-Content -Raw -LiteralPath (Join-Path $repositoryRoot 'config\node-packages.json') | ConvertFrom-Json | Out-Null
+Write-Output 'PASS: parsed the node asset and package manifests'
+
 $workflowSanitizer = Join-Path $repositoryRoot 'scripts\sanitize_workflows.py'
 & $testPythonExecutable @testPythonArguments $workflowSanitizer
 Assert-NativeSuccess 'Workflow privacy metadata validation'

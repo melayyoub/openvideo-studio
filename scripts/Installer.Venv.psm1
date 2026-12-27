@@ -236,6 +236,9 @@ function Stop-ScopedProcessTree {
 
   $taskkill = Get-Command -Name 'taskkill.exe' -ErrorAction SilentlyContinue
   if ($taskkill) {
+    # Windows PowerShell 5.1 turns any taskkill message into a terminating error, for example when a child has
+    # already exited. The check below decides whether the process stopped.
+    $ErrorActionPreference = 'Continue'
     & $taskkill.Source '/PID' "$processId" '/T' '/F' 2>$null | Out-Null
   }
   else {

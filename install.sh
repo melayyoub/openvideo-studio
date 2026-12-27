@@ -7,6 +7,7 @@ CUDA="${CUDA:-cu121}"
 MODELS="${MODELS:-5b}"
 WITH_MANAGER="${WITH_MANAGER:-true}"
 SKIP_NODES="${SKIP_NODES:-false}"
+PINNED_NODES="${PINNED_NODES:-false}"
 START="${START:-true}"
 PORT="${PORT:-8190}"
 LISTEN_ALL="${LISTEN_ALL:-false}"
@@ -22,6 +23,7 @@ for arg in "$@"; do
     --models=*) MODELS="${arg#*=}";;
     --with-manager=*) WITH_MANAGER="${arg#*=}";;
     --skip-nodes=*) SKIP_NODES="${arg#*=}";;
+    --pinned-nodes=*) PINNED_NODES="${arg#*=}";;
     --start=*) START="${arg#*=}";;
     --port=*) PORT="${arg#*=}";;
     --listen-all=*) LISTEN_ALL="${arg#*=}";;
@@ -35,7 +37,7 @@ done
 
 case "$CUDA" in cu128|cu121|cu118|cpu) ;; *) echo "ERROR: CUDA must be cu128, cu121, cu118, or cpu."; exit 2;; esac
 case "$MODELS" in 5b|14b|i2v|ltx|ltx2|all) ;; *) echo "ERROR: MODELS must be 5b, 14b, i2v, ltx, ltx2, or all."; exit 2;; esac
-for boolean_name in WITH_MANAGER SKIP_NODES START LISTEN_ALL REUSE_VENV DRY_RUN; do
+for boolean_name in WITH_MANAGER SKIP_NODES PINNED_NODES START LISTEN_ALL REUSE_VENV DRY_RUN; do
   boolean_value="${!boolean_name}"
   case "$boolean_value" in true|false) ;; *) echo "ERROR: $boolean_name must be true or false."; exit 2;; esac
 done
@@ -57,6 +59,7 @@ done
 
 WITH_MGR_FLAG=(); [[ "$WITH_MANAGER" == "true" ]] && WITH_MGR_FLAG+=(--with-manager)
 SKIP_NODES_FLAG=(); [[ "$SKIP_NODES" == "true" ]] && SKIP_NODES_FLAG+=(--skip-nodes)
+PINNED_NODES_FLAG=(); [[ "$PINNED_NODES" == "true" ]] && PINNED_NODES_FLAG+=(--pinned-nodes)
 START_FLAG=();    [[ "$START" == "true" ]] && START_FLAG+=(--start)
 LISTEN_FLAG=();   [[ "$LISTEN_ALL" == "true" ]] && LISTEN_FLAG+=(--listen-all)
 REUSE_FLAG=();    [[ "$REUSE_VENV" == "true" ]] && REUSE_FLAG+=(--reuse-venv)
@@ -70,6 +73,7 @@ EXTRA_REQUIREMENTS_FLAG=(); [[ -n "$EXTRA_REQUIREMENTS" ]] && EXTRA_REQUIREMENTS
   --port "$PORT" \
   "${WITH_MGR_FLAG[@]}" \
   "${SKIP_NODES_FLAG[@]}" \
+  "${PINNED_NODES_FLAG[@]}" \
   "${START_FLAG[@]}" \
   "${LISTEN_FLAG[@]}" \
   "${REUSE_FLAG[@]}" \

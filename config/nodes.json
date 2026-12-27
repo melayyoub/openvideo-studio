@@ -30,6 +30,12 @@
       "repository": "https://github.com/christian-byrne/audio-separation-nodes-comfyui.git",
       "revision": "ac339561973f0c1e56db2f9d40f11b0fddda6763",
       "purpose": "Audio stem separation, combine, crop, tempo, and video-audio nodes"
+    },
+    {
+      "name": "ComfyUI-SAM2",
+      "repository": "https://github.com/neverbiasu/ComfyUI-SAM2.git",
+      "revision": "1d29f4eda7ee00a639014f5e0833d4599276d2c0",
+      "purpose": "SAM 2 segmentation from a text prompt, on NVIDIA and AMD GPUs"
     }
   ]
 }
